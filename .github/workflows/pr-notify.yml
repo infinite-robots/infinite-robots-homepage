@@ -1,0 +1,45 @@
+name: PR notifications
+
+# Posts to the #infinite-robots-homepage Buzz channel when a PR is opened,
+# including Dependabot PRs. pull_request_target runs with the base branch's
+# workflow and secrets, so it works for Dependabot and fork PRs. It never
+# checks out PR code; PR fields reach the shell only through env vars.
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Post to Buzz
+        env:
+          BUZZ_WEBHOOK_URL: ${{ secrets.BUZZ_WEBHOOK_URL }}
+          BUZZ_WEBHOOK_SECRET: ${{ secrets.BUZZ_WEBHOOK_SECRET }}
+          ACTION: ${{ github.event.action }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          URL: ${{ github.event.pull_request.html_url }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          if [ -z "$BUZZ_WEBHOOK_URL" ] || [ -z "$BUZZ_WEBHOOK_SECRET" ]; then
+            echo "::warning::BUZZ_WEBHOOK_URL / BUZZ_WEBHOOK_SECRET not set; skipping."
+            exit 0
+          fi
+          verb="opened"
+          [ "$ACTION" = "reopened" ] && verb="reopened"
+          draft=""
+          [ "$DRAFT" = "true" ] && draft=" (draft)"
+          message="🔀 PR #${NUMBER} ${verb}${draft} by ${AUTHOR}: ${TITLE}
+          ${URL}"
+          jq -n --arg message "$message" --arg number "$NUMBER" --arg title "$TITLE" \
+                --arg author "$AUTHOR" --arg url "$URL" --arg action "$ACTION" \
+                '{message: $message, number: $number, title: $title, author: $author, url: $url, action: $action}' \
+            | curl -fsS --retry 3 --retry-all-errors -X POST "$BUZZ_WEBHOOK_URL" \
+                -H "Content-Type: application/json" \
+                -H "X-Webhook-Secret: $BUZZ_WEBHOOK_SECRET" \
+                --data-binary @-
