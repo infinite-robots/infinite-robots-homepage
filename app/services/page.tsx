@@ -5,6 +5,8 @@ import Link from "next/link";
 import { FooterSpeechBubble } from "@/components/common/FooterSpeechBubble";
 import { SlimPageHeader } from "@/components/common/SlimPageHeader";
 import { IndustriesOverview } from "@/components/homepage/IndustriesOverview";
+import { ScrollReveal } from "@/components/motion/ScrollReveal";
+import { SpotlightCard } from "@/components/motion/SpotlightCard";
 import { ServicesNavigation } from "@/components/services/ServicesNavigation";
 import { SERVICES as services, SKILLSETS } from "@/lib/site-content";
 
@@ -198,23 +200,32 @@ export default function ServicesPage() {
                 description:
                   "Embedded engineering for growing businesses. We scale with you and stay invested in the outcome.",
               },
-            ].map((card) => {
+            ].map((card, idx) => {
               const Icon = card.icon;
               return (
-                <div
+                <ScrollReveal
                   key={card.title}
-                  className="group relative flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/5 p-8 backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-white/8"
+                  delay={idx * 70}
+                  className="h-full"
                 >
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-accent/20 text-brand-accent transition-colors group-hover:bg-brand-accent/30">
-                    <Icon aria-hidden="true" className="h-5 w-5" />
-                  </span>
-                  <h3 className="text-lg font-semibold text-white">
-                    {card.title}
-                  </h3>
-                  <p className="text-base leading-relaxed text-zinc-400 group-hover:text-zinc-300">
-                    {card.description}
-                  </p>
-                </div>
+                  <SpotlightCard
+                    className="group h-full rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm hover:border-sky-400/40"
+                    spotlightColor="rgba(72, 216, 255, 0.16)"
+                    tilt={3}
+                  >
+                    <div className="relative flex h-full flex-col gap-4 p-8">
+                      <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-sky-400/25 bg-brand-accent/20 text-[#48d8ff] transition-all duration-300 group-hover:scale-105 group-hover:bg-brand-accent/30 group-hover:shadow-[0_0_20px_rgba(72,216,255,0.4)]">
+                        <Icon aria-hidden="true" className="h-5 w-5" />
+                      </span>
+                      <h3 className="font-display text-lg font-semibold text-white">
+                        {card.title}
+                      </h3>
+                      <p className="text-base leading-relaxed text-zinc-400 group-hover:text-zinc-300">
+                        {card.description}
+                      </p>
+                    </div>
+                  </SpotlightCard>
+                </ScrollReveal>
               );
             })}
           </div>

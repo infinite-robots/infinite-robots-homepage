@@ -8,10 +8,12 @@ const config = {
       colors: {
         brand: {
           DEFAULT: "#006cdd",
-          dark: "#0e131b",
+          dark: "#070b14",
           accent: "#0ca8d3",
+          cyan: "#48d8ff",
+          coral: "#f28b74",
           strong: "#005bb7",
-          surface: "#111827",
+          surface: "#0b1120",
         },
       },
       fontFamily: {
@@ -22,6 +24,19 @@ const config = {
           "BlinkMacSystemFont",
           "Segoe UI",
           "sans-serif",
+        ],
+        display: [
+          "var(--font-space-grotesk)",
+          "var(--font-nunito-sans)",
+          "system-ui",
+          "sans-serif",
+        ],
+        mono: [
+          "var(--font-jetbrains-mono)",
+          "ui-monospace",
+          "SFMono-Regular",
+          "Menlo",
+          "monospace",
         ],
       },
     },

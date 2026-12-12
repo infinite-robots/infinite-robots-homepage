@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useChatContext } from "@/components/chat/ChatContext";
+import { ScrollProgressBar } from "@/components/motion/ScrollProgressBar";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home" },
@@ -33,7 +34,7 @@ export function ResponsiveHeader() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 bg-brand-dark">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#060a14]/85 backdrop-blur-xl transition-colors">
       <div className="container mx-auto flex h-16 items-stretch justify-between pl-3 pr-6">
         <div className="flex h-full items-center gap-1">
           <button
@@ -42,7 +43,7 @@ export function ResponsiveHeader() {
               toggleChat();
               setMobileOpen(false);
             }}
-            className="relative inline-flex shrink-0 cursor-pointer items-center transition-opacity hover:opacity-90 focus:outline-none focus:ring-0 active:outline-none"
+            className="relative inline-flex shrink-0 cursor-pointer items-center transition-all duration-300 hover:opacity-90 focus:outline-none focus:ring-0 active:outline-none"
             style={{ outline: "none" }}
             onMouseDown={(e) => e.preventDefault()}
             aria-label="Open chat"
@@ -57,7 +58,7 @@ export function ResponsiveHeader() {
               priority
             />
             {hasNotification && (
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 ring-2 ring-brand-dark">
+              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 ring-2 ring-[#060a14]">
                 <span className="h-2 w-2 rounded-full bg-white"></span>
               </span>
             )}
@@ -79,22 +80,31 @@ export function ResponsiveHeader() {
         </div>
 
         <nav className="hidden items-center gap-8 py-4 text-sm font-medium text-zinc-200 md:flex">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`font-bold text-base transition-colors ${
-                pathname === item.href
-                  ? "text-white"
-                  : "text-zinc-200 hover:text-zinc-100"
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`group relative py-1 font-display text-[15px] font-semibold tracking-wide transition-colors ${
+                  isActive ? "text-white" : "text-zinc-300 hover:text-white"
+                }`}
+              >
+                {item.label}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-linear-to-r from-brand via-[#48d8ff] to-brand-accent transition-transform duration-300 ${
+                    isActive
+                      ? "scale-x-100"
+                      : "scale-x-0 group-hover:scale-x-100"
+                  }`}
+                />
+              </Link>
+            );
+          })}
           <Link
             href="/contact"
-            className="hidden rounded-full bg-brand px-5 py-2 text-base font-bold text-white transition-colors hover:bg-brand-strong lg:block"
+            className="ir-btn-sheen hidden rounded-full bg-linear-to-r from-brand to-brand-accent px-5 py-2 text-sm font-semibold text-white shadow-[0_0_20px_rgba(0,108,221,0.4)] ring-1 ring-sky-300/30 transition-all duration-300 hover:shadow-[0_0_28px_rgba(72,216,255,0.6)] lg:block"
           >
             Get Started
           </Link>
@@ -102,7 +112,7 @@ export function ResponsiveHeader() {
 
         <button
           type="button"
-          className="my-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-white/20 text-zinc-100 transition-colors hover:border-white/40 hover:text-white md:hidden"
+          className="my-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/5 text-zinc-100 transition-colors hover:border-sky-400/40 hover:bg-sky-400/10 hover:text-white md:hidden"
           onClick={() => setMobileOpen((open) => !open)}
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
@@ -116,8 +126,11 @@ export function ResponsiveHeader() {
         </button>
       </div>
 
+      {/* Live luminous scroll progress bar */}
+      <ScrollProgressBar />
+
       <div
-        className={`absolute inset-x-0 top-full z-40 origin-top transform border-y border-white/10 bg-brand-dark pb-6 pt-4 shadow-lg transition-all duration-200 ease-out md:hidden ${
+        className={`absolute inset-x-0 top-full z-40 origin-top transform border-y border-white/10 bg-[#060a14]/95 pb-6 pt-4 shadow-2xl backdrop-blur-xl transition-all duration-200 ease-out md:hidden ${
           mobileOpen
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none -translate-y-2 opacity-0"
@@ -126,15 +139,15 @@ export function ResponsiveHeader() {
         id={mobileNavId}
       >
         <div className="container mx-auto px-6">
-          <nav className="flex flex-col items-end gap-4 text-base font-medium text-zinc-100 text-right">
+          <nav className="flex flex-col items-end gap-4 text-right text-base font-medium text-zinc-100">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 className={`transition-colors ${
                   pathname === item.href
-                    ? "text-brand"
-                    : "text-zinc-100 hover:text-white"
+                    ? "text-[#48d8ff]"
+                    : "text-zinc-200 hover:text-white"
                 }`}
                 onClick={() => setMobileOpen(false)}
                 tabIndex={mobileOpen ? 0 : -1}

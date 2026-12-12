@@ -6,7 +6,7 @@ import { ResponsiveHeader } from "@/components/common/ResponsiveHeader";
 import { SiteFooter } from "@/components/common/SiteFooter";
 import { ThemeProvider } from "@/components/common/ThemeProvider";
 import type { Metadata, Viewport } from "next";
-import { Nunito_Sans } from "next/font/google";
+import { JetBrains_Mono, Nunito_Sans, Space_Grotesk } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 
@@ -17,6 +17,20 @@ const nunitoSans = Nunito_Sans({
   subsets: ["latin"],
   display: "swap",
   weight: ["400", "500", "600", "700"],
+});
+
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["500", "600", "700"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -57,7 +71,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={nunitoSans.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${nunitoSans.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script
           type="application/ld+json"
@@ -97,7 +115,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="bg-white font-sans text-zinc-900 antialiased transition-colors duration-300 dark:bg-brand-surface dark:text-zinc-100">
+      <body className="bg-white font-sans text-zinc-900 antialiased selection:bg-brand-accent/30 selection:text-brand-strong transition-colors duration-300 dark:bg-[#070b14] dark:text-zinc-100 dark:selection:text-sky-200">
         <Script
           id="theme-init"
           strategy="beforeInteractive"

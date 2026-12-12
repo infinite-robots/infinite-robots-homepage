@@ -156,10 +156,16 @@ export function RobotMascot({ onActivate }: { onActivate: () => void }) {
     <button
       type="button"
       onClick={handleClick}
-      className="relative mt-6 flex h-16 w-22 cursor-pointer items-center justify-center transition hover:opacity-90"
+      className="group relative mt-6 flex h-16 w-22 cursor-pointer items-center justify-center transition-transform duration-300 hover:-translate-y-1 hover:scale-105"
       aria-label="Open chat - Infinite Robots mascot"
     >
-      {popped ? <RobotStraight /> : <RobotCurved blinking={blinking} />}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-3 rounded-full bg-brand-accent/25 opacity-0 blur-xl transition-opacity duration-300 group-hover:opacity-100"
+      />
+      <span className="relative flex h-full w-full items-center justify-center drop-shadow-[0_6px_16px_rgba(0,108,221,0.35)]">
+        {popped ? <RobotStraight /> : <RobotCurved blinking={blinking} />}
+      </span>
     </button>
   );
 }
