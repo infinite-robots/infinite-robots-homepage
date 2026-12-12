@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Bot,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, Bot, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useChatContext } from "@/components/chat/ChatContext";
 import { type ChatAntiSpamState, useAIChat } from "@/hooks/useAIChat";
@@ -47,13 +40,6 @@ const STORED_MESSAGES_KEY = "ir-chat-messages";
 const MAX_STORED_MESSAGES = 10;
 const MAX_MESSAGE_LENGTH = 1500;
 const CLIENT_COOLDOWN_MS = 2_500;
-
-const QUICK_PROMPTS = [
-  "We want to build a production AI agent",
-  "We need evals & guardrails for an existing agent",
-  "Tell me about MCP & system integrations",
-  "I'd like to schedule a free consultation",
-];
 
 function extractNoticeFromError(err: Error | undefined): {
   isTransientNotice: boolean;
@@ -140,7 +126,10 @@ export function ChatConsole({
   } = useAIChat(getAntiSpamBody);
 
   // Use Discord hook for logging
-  const { logToDiscord, isDiscordOffline } = useDiscord(chatId, antiSpamRef);
+  const { logToDiscord, isDiscordOffline, resetDiscordThread } = useDiscord(
+    chatId,
+    antiSpamRef,
+  );
 
   const errorInfo = extractNoticeFromError(error);
   const isOffline =
@@ -337,6 +326,7 @@ export function ChatConsole({
         // Ignore storage errors
       }
     }
+    resetDiscordThread?.();
     setPreviousMessagesTimestamp(null);
     setMessages([] as typeof messages);
     setNotice(null);
@@ -460,25 +450,6 @@ export function ChatConsole({
                 engineers will follow up.
               </p>
             </div>
-
-            {inline && (
-              <div className="flex max-w-xl flex-wrap justify-center gap-2">
-                {QUICK_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => dispatchMessage(prompt)}
-                    className="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-accent/60 hover:text-brand-strong hover:shadow-md dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-sky-400/50 dark:hover:bg-sky-400/10 dark:hover:text-white"
-                  >
-                    <Sparkles
-                      className="h-3 w-3 text-brand-accent transition-transform group-hover:rotate-12"
-                      aria-hidden="true"
-                    />
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         ) : (
           <div className="space-y-4">
