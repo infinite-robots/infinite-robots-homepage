@@ -100,6 +100,7 @@ export function ChatConsole({
   const [notice, setNotice] = useState<string | null>(null);
   const [isCoolingDown, setIsCoolingDown] = useState(false);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [hasLoadedPreviousMessages, setHasLoadedPreviousMessages] =
     useState(false);
@@ -343,6 +344,10 @@ export function ChatConsole({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     dispatchMessage(input);
+    // Keep keyboard focus in the chat box (including when clicking the Send button)
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   };
 
   const handleClearSession = () => {
@@ -650,6 +655,7 @@ export function ChatConsole({
         </div>
 
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => {
@@ -662,7 +668,11 @@ export function ChatConsole({
               : "Type your message..."
           }
           maxLength={MAX_MESSAGE_LENGTH}
-          disabled={isLoading || isOffline || isRateLimited}
+          disabled={
+            inline
+              ? isOffline || isRateLimited
+              : isLoading || isOffline || isRateLimited
+          }
           className={
             inline
               ? "flex-1 rounded-xl border border-zinc-300/90 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/25 disabled:opacity-50 dark:border-white/15 dark:bg-[#0d162a] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#48d8ff]"

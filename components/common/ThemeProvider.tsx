@@ -6,26 +6,22 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
 type Theme = "light" | "dark";
-type ThemePreference = Theme | "system";
 
 interface ThemeContextValue {
   readonly isReady: boolean;
   readonly theme: Theme;
-  readonly systemTheme: Theme;
-  readonly userPreference: ThemePreference;
   toggleTheme: () => void;
-  setThemePreference: (preference: ThemePreference) => void;
+  setTheme: (theme: Theme) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 const STORAGE_KEY = "ir-theme";
-const MEDIA_QUERY = "(prefers-color-scheme: dark)";
+const DEFAULT_THEME: Theme = "dark";
 
 const isTheme = (value: unknown): value is Theme =>
   value === "light" || value === "dark";
@@ -42,103 +38,48 @@ const applyThemeClass = (theme: Theme) => {
 };
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("light");
-  const [systemTheme, setSystemTheme] = useState<Theme>("light");
-  const [userPreference, setUserPreference] =
-    useState<ThemePreference>("system");
+  const [theme, setThemeState] = useState<Theme>(DEFAULT_THEME);
   const [isReady, setIsReady] = useState(false);
-  const userPreferenceRef = useRef<Theme | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
     }
 
-    const mediaQuery = window.matchMedia(MEDIA_QUERY);
     const storedPreference = window.localStorage.getItem(STORAGE_KEY);
-    const storedTheme = isTheme(storedPreference) ? storedPreference : null;
+    const initialTheme: Theme = isTheme(storedPreference)
+      ? storedPreference
+      : DEFAULT_THEME;
 
-    const initialSystemTheme: Theme = mediaQuery.matches ? "dark" : "light";
-    const initialTheme = storedTheme ?? initialSystemTheme;
-
-    // Initialize state synchronously on mount - this is intentional
-    if (storedTheme) {
-      userPreferenceRef.current = storedTheme;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setUserPreference(storedTheme);
-    } else {
-      setUserPreference("system");
-    }
-
-    setSystemTheme(initialSystemTheme);
-
-    setTheme(initialTheme);
+    // Initialize state synchronously on mount from localStorage
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setThemeState(initialTheme);
     applyThemeClass(initialTheme);
-
     setIsReady(true);
-
-    const handleChange = (event: MediaQueryListEvent) => {
-      const nextSystemTheme: Theme = event.matches ? "dark" : "light";
-      setSystemTheme(nextSystemTheme);
-
-      if (!userPreferenceRef.current) {
-        setTheme(nextSystemTheme);
-        applyThemeClass(nextSystemTheme);
-      }
-    };
-
-    mediaQuery.addEventListener("change", handleChange);
-
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange);
-    };
   }, []);
 
-  const setThemePreference = useCallback(
-    (preference: ThemePreference) => {
-      if (typeof window === "undefined") {
-        return;
-      }
+  const setTheme = useCallback((nextTheme: Theme) => {
+    if (typeof window === "undefined") {
+      return;
+    }
 
-      if (preference === "system") {
-        window.localStorage.removeItem(STORAGE_KEY);
-        userPreferenceRef.current = null;
-        setUserPreference("system");
-        setTheme(systemTheme);
-        applyThemeClass(systemTheme);
-        return;
-      }
-
-      window.localStorage.setItem(STORAGE_KEY, preference);
-      userPreferenceRef.current = preference;
-      setUserPreference(preference);
-      setTheme(preference);
-      applyThemeClass(preference);
-    },
-    [systemTheme],
-  );
+    window.localStorage.setItem(STORAGE_KEY, nextTheme);
+    setThemeState(nextTheme);
+    applyThemeClass(nextTheme);
+  }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemePreference(theme === "dark" ? "light" : "dark");
-  }, [setThemePreference, theme]);
+    setTheme(theme === "dark" ? "light" : "dark");
+  }, [setTheme, theme]);
 
   const contextValue = useMemo<ThemeContextValue>(
     () => ({
       isReady,
       theme,
-      systemTheme,
-      userPreference,
       toggleTheme,
-      setThemePreference,
+      setTheme,
     }),
-    [
-      isReady,
-      setThemePreference,
-      systemTheme,
-      theme,
-      toggleTheme,
-      userPreference,
-    ],
+    [isReady, theme, toggleTheme, setTheme],
   );
 
   return (
