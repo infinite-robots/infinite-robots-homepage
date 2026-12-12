@@ -81,8 +81,7 @@ function extractNoticeFromError(err: Error | undefined): {
   ) {
     return {
       isTransientNotice: true,
-      message:
-        parsed || "Slow down a bit — please wait a moment and try again.",
+      message: parsed || "Slow down a bit. Please wait a moment and try again.",
     };
   }
 
@@ -314,7 +313,7 @@ export function ChatConsole({
     if (spamReason) {
       setNotice(
         spamReason === "duplicate-flood"
-          ? "You just sent that same message — try adding a bit more detail."
+          ? "You just sent that same message. Try adding a bit more detail."
           : spamReason === "too-many-links"
             ? "Please keep messages to 2 links or fewer."
             : "Message blocked by spam protection. Please enter a normal inquiry.",
@@ -493,8 +492,8 @@ export function ChatConsole({
               </p>
               <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                 Ask us about our services, pricing, or tell us about your
-                project &mdash; leave your email or phone number and our
-                engineers will follow up.
+                project. Leave your email or phone number and our engineers will
+                follow up.
               </p>
             </div>
           </div>
@@ -593,8 +592,8 @@ export function ChatConsole({
           <span className="flex items-center gap-2">
             <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              You&rsquo;re sending messages a bit fast &mdash; you can send
-              another message in{" "}
+              You&rsquo;re sending messages a bit fast. You can send another
+              message in{" "}
               <strong className="font-mono font-semibold">
                 {formatCountdown(rateLimitRemainingSec)}
               </strong>
@@ -664,7 +663,7 @@ export function ChatConsole({
           }}
           placeholder={
             isRateLimited
-              ? `Rate limited — wait ${formatCountdown(rateLimitRemainingSec)}...`
+              ? `Rate limited. Wait ${formatCountdown(rateLimitRemainingSec)}...`
               : "Type your message..."
           }
           maxLength={MAX_MESSAGE_LENGTH}

@@ -135,8 +135,8 @@ export function HeroSection() {
             </span>
           </h1>
           <p className="mx-auto max-w-2xl text-pretty text-lg leading-relaxed text-zinc-200/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-xl">
-            Expert engineers building production AI agents &mdash; with the
-            harness, guardrails, and real support behind every system we ship.
+            Senior engineers building production AI agents, backed by the
+            harness, guardrails, and ongoing support every real system needs.
           </p>
         </div>
 

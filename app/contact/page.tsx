@@ -8,7 +8,7 @@ import { ScrollReveal } from "@/components/motion/ScrollReveal";
 export const metadata: Metadata = {
   title: "Contact",
   description:
-    "Chat with Infinite Robots to discuss your project — AI agents, harness engineering, MCP integrations, or a free consultation.",
+    "Chat with Infinite Robots about your project: AI agents, harness engineering, MCP integrations, or a free consultation.",
 };
 
 export default function ContactPage() {
@@ -16,7 +16,7 @@ export default function ContactPage() {
     <main className="bg-white text-zinc-900 transition-colors duration-300 dark:bg-[#070b14] dark:text-zinc-100">
       <SlimPageHeader
         title="Contact"
-        description="Chat directly with our AI assistant to tell us what you're building — leave your email or phone number and our engineers will follow up within one business day."
+        description="Chat directly with our AI assistant about what you're building. Leave your email or phone number and our engineers will follow up within one business day."
       />
 
       <section id="contact-chat" className="relative py-14 md:py-20">

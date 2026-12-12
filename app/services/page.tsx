@@ -5,9 +5,11 @@ import Link from "next/link";
 import { FooterSpeechBubble } from "@/components/common/FooterSpeechBubble";
 import { SlimPageHeader } from "@/components/common/SlimPageHeader";
 import { IndustriesOverview } from "@/components/homepage/IndustriesOverview";
+import { MagneticButton } from "@/components/motion/MagneticButton";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { SpotlightCard } from "@/components/motion/SpotlightCard";
 import { ServicesNavigation } from "@/components/services/ServicesNavigation";
+import { ServiceVisual } from "@/components/services/ServiceVisuals";
 import { SERVICES as services, SKILLSETS } from "@/lib/site-content";
 
 export const metadata: Metadata = {
@@ -34,7 +36,7 @@ export default function ServicesPage() {
   }));
 
   return (
-    <main className="bg-white text-zinc-900 dark:bg-brand-surface dark:text-zinc-100">
+    <main className="bg-white text-zinc-900 dark:bg-[#070b14] dark:text-zinc-100">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceSchema) }}
@@ -44,7 +46,7 @@ export default function ServicesPage() {
         description={
           <>
             Agents, harnesses, and integrations that bring AI into your business
-            the right way, with real engineers behind them.
+            the right way, backed by real engineers.
           </>
         }
       />
@@ -55,69 +57,102 @@ export default function ServicesPage() {
         {services.map((service, index) => {
           const isFirst = index === 0;
           const isEven = index % 2 === 0;
+          const Icon = service.icon;
 
           return (
             <section
               key={service.id}
               id={service.id}
-              className={`scroll-mt-32 py-16 transition-colors duration-300 md:py-20 ${
+              className={`relative scroll-mt-32 overflow-hidden py-18 transition-colors duration-300 md:py-24 ${
                 isEven
-                  ? "bg-white dark:bg-brand-surface"
-                  : "bg-zinc-50/70 dark:bg-white/2"
+                  ? "bg-white dark:bg-[#070b14]"
+                  : "border-y border-zinc-200/70 bg-zinc-50/75 dark:border-white/8 dark:bg-[#0a1122]/80"
               }`}
             >
-              <div className="container mx-auto px-6">
+              <div className="container relative mx-auto px-6">
                 <div
-                  className={`flex flex-col gap-8 md:gap-12 ${
+                  className={`grid items-center gap-10 lg:grid-cols-12 lg:gap-12 ${
                     isFirst
-                      ? "rounded-2xl border border-brand/20 bg-brand/3 p-8 dark:border-brand-accent/15 dark:bg-brand-accent/3 md:p-12"
+                      ? "rounded-3xl border border-brand/20 bg-brand/[0.03] p-6 dark:border-sky-400/20 dark:bg-sky-400/[0.03] sm:p-10"
                       : ""
                   }`}
                 >
-                  <div className="flex flex-col gap-4">
-                    <div className="flex items-center gap-3">
-                      <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                  {/* Copy column */}
+                  <ScrollReveal
+                    variant={isEven ? "right" : "left"}
+                    className={`flex flex-col gap-6 lg:col-span-6 ${
+                      isEven ? "lg:order-1" : "lg:order-2"
+                    }`}
+                  >
+                    <div className="flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand/20 bg-linear-to-br from-brand to-brand-accent text-white shadow-[0_6px_18px_rgba(0,108,221,0.3)]">
+                          <Icon aria-hidden="true" className="h-5 w-5" />
+                        </span>
+                        <span className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-brand-strong dark:text-brand-accent">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        {isFirst && (
+                          <span className="rounded-full border border-brand/25 bg-brand/10 px-3 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-strong dark:border-sky-400/30 dark:bg-sky-400/15 dark:text-[#48d8ff]">
+                            Specialty
+                          </span>
+                        )}
+                      </div>
+
+                      <h2 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
                         {service.title}
                       </h2>
-                      {isFirst && (
-                        <span className="rounded-full bg-brand/10 px-3 py-0.5 text-xs font-semibold uppercase tracking-wider text-brand dark:bg-brand-accent/10 dark:text-brand-accent">
-                          Specialty
-                        </span>
-                      )}
+
+                      <div className="flex flex-col gap-3 text-base leading-relaxed text-zinc-600 dark:text-zinc-300 md:text-[17px]">
+                        {service.description.map((paragraph) => (
+                          <p key={paragraph}>{paragraph}</p>
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex flex-col gap-4 text-lg leading-relaxed text-zinc-600 dark:text-zinc-300">
-                      {service.description.map((paragraph) => (
-                        <p key={paragraph}>{paragraph}</p>
+
+                    {/* Scannable two-column highlights */}
+                    <div className="grid gap-4 pt-1 sm:grid-cols-2">
+                      {service.lists.map((list) => (
+                        <div
+                          key={list.heading}
+                          className="rounded-2xl border border-zinc-200/80 bg-white/80 p-4 dark:border-white/10 dark:bg-white/[0.03]"
+                        >
+                          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-strong dark:text-brand-accent">
+                            {list.heading}
+                          </span>
+                          <ul className="mt-3 space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
+                            {list.items.map((item) => (
+                              <li
+                                key={item}
+                                className="flex gap-2.5 leading-snug"
+                              >
+                                <span
+                                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                                    isFirst
+                                      ? "bg-brand dark:bg-[#48d8ff]"
+                                      : "bg-brand-accent/80"
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       ))}
                     </div>
-                  </div>
-                  <div className="grid gap-12 md:grid-cols-2">
-                    {service.lists.map((list) => (
-                      <div key={list.heading} className="flex flex-col gap-4">
-                        <span className="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                          {list.heading}
-                        </span>
-                        <ul className="space-y-3 text-base text-zinc-700 dark:text-zinc-300">
-                          {list.items.map((item) => (
-                            <li
-                              key={item}
-                              className="flex gap-3 leading-relaxed"
-                            >
-                              <span
-                                className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${
-                                  isFirst
-                                    ? "bg-brand dark:bg-brand-accent"
-                                    : "bg-zinc-300 dark:bg-zinc-600"
-                                }`}
-                                aria-hidden="true"
-                              />
-                              <span>{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
+                  </ScrollReveal>
+
+                  {/* Interactive visual column */}
+                  <ScrollReveal
+                    variant={isEven ? "left" : "right"}
+                    delay={100}
+                    className={`lg:col-span-6 ${
+                      isEven ? "lg:order-2" : "lg:order-1"
+                    }`}
+                  >
+                    <ServiceVisual serviceId={service.id} />
+                  </ScrollReveal>
                 </div>
               </div>
             </section>
@@ -125,31 +160,46 @@ export default function ServicesPage() {
         })}
       </div>
 
-      <section id="skillsets" className="scroll-mt-32 py-20">
+      <section id="skillsets" className="scroll-mt-32 py-20 md:py-24">
         <div className="container mx-auto flex flex-col gap-10 px-6">
-          <div className="flex max-w-3xl flex-col gap-3">
-            <span className="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+          <ScrollReveal className="flex max-w-3xl flex-col gap-3">
+            <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.24em] text-brand-strong dark:text-brand-accent">
+              <span className="h-1.5 w-1.5 rounded-full bg-brand-accent shadow-[0_0_8px_#0ca8d3]" />
               AI Skillsets
             </span>
-            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            <h2 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
               The specialties behind every engagement.
             </h2>
-          </div>
-          <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-            {SKILLSETS.map((skill) => {
+          </ScrollReveal>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {SKILLSETS.map((skill, idx) => {
               const Icon = skill.icon;
               return (
-                <div key={skill.title} className="flex gap-4">
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand-strong dark:bg-brand-accent/15 dark:text-brand-accent">
-                    <Icon aria-hidden="true" className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <h3 className="font-semibold">{skill.title}</h3>
-                    <p className="mt-1 text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-                      {skill.summary}
-                    </p>
-                  </div>
-                </div>
+                <ScrollReveal
+                  key={skill.title}
+                  delay={idx * 60}
+                  className="h-full"
+                >
+                  <SpotlightCard
+                    className="group h-full rounded-2xl border border-zinc-200/90 bg-white/95 p-6 shadow-xs hover:border-brand-accent/45 dark:border-white/10 dark:bg-[#0d1527]/85 dark:hover:border-sky-400/35"
+                    spotlightColor="rgba(12, 168, 211, 0.14)"
+                    tilt={2.5}
+                  >
+                    <div className="flex gap-4">
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand/15 bg-brand/10 text-brand-strong transition-all duration-300 group-hover:scale-105 group-hover:bg-brand group-hover:text-white dark:border-sky-400/20 dark:bg-brand-accent/15 dark:text-[#48d8ff]">
+                        <Icon aria-hidden="true" className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h3 className="font-display font-semibold">
+                          {skill.title}
+                        </h3>
+                        <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                          {skill.summary}
+                        </p>
+                      </div>
+                    </div>
+                  </SpotlightCard>
+                </ScrollReveal>
               );
             })}
           </div>
@@ -158,19 +208,23 @@ export default function ServicesPage() {
 
       <IndustriesOverview />
 
-      <section className="relative overflow-hidden bg-brand-surface py-24 dark:bg-white/3">
-        <div className="pointer-events-none absolute inset-0 bg-linear-to-br from-brand/10 via-transparent to-brand-accent/10 dark:from-brand/5 dark:to-brand-accent/5" />
+      <section className="relative overflow-hidden bg-[#060a14] py-24 text-white">
+        <div
+          aria-hidden="true"
+          className="ir-cyber-grid pointer-events-none absolute inset-0 opacity-25"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-linear-to-br from-brand/15 via-transparent to-brand-accent/12" />
         <div className="container relative mx-auto px-6">
           <div className="mb-12 text-center">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-accent">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.24em] text-[#48d8ff]">
               How We Work
             </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white dark:text-zinc-100 md:text-4xl">
+            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
               Every engagement is scoped around your goals.
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-zinc-300">
-              No surprises. No confusing contracts. Clear communication from
-              start to finish.
+              No surprises and no confusing contracts. Just clear communication
+              from kickoff to launch.
             </p>
           </div>
 
@@ -186,19 +240,19 @@ export default function ServicesPage() {
                 icon: Milestone,
                 title: "Fixed-Scope Projects",
                 description:
-                  "Clear deliverables, clear cost. We define the work together, build to spec, and deliver on schedule.",
+                  "Clear deliverables and a clear cost. We define the scope together, build to spec, and ship on schedule.",
               },
               {
                 icon: SlidersHorizontal,
                 title: "Monthly Retainers",
                 description:
-                  "Ongoing support and improvements. Ideal for teams that need a reliable engineering partner month to month.",
+                  "Ongoing support and steady improvements for teams that want a dependable engineering partner month to month.",
               },
               {
                 icon: Handshake,
                 title: "Long-Term Partnerships",
                 description:
-                  "Embedded engineering for growing businesses. We scale with you and stay invested in the outcome.",
+                  "Embedded engineering for growing businesses. We scale alongside your team and stay invested in the results.",
               },
             ].map((card, idx) => {
               const Icon = card.icon;
@@ -234,25 +288,27 @@ export default function ServicesPage() {
 
       <section className="relative overflow-hidden py-24">
         <div className="container relative mx-auto px-6 text-center">
-          <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+          <h2 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
             Ready to build?
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-zinc-600 dark:text-zinc-300 md:text-xl">
-            Let&apos;s talk about what you&apos;re working on and explore the
-            best path forward.
+            Tell us what you&apos;re working on and we&apos;ll help map the best
+            path forward.
           </p>
           <div className="mt-8 flex justify-center">
-            <Link
-              href="/contact"
-              className="inline-flex items-center justify-center rounded-full bg-brand px-8 py-3 text-base font-semibold text-white shadow-lg shadow-brand/25 transition-all duration-300 hover:bg-brand-strong hover:shadow-xl hover:shadow-brand/30"
-            >
-              Schedule a Free Consultation
-            </Link>
+            <MagneticButton>
+              <Link
+                href="/contact"
+                className="ir-btn-sheen inline-flex items-center justify-center rounded-full bg-linear-to-r from-brand to-brand-accent px-8 py-3.5 text-base font-semibold text-white shadow-[0_0_28px_rgba(0,108,221,0.4)] transition-all duration-300 hover:shadow-[0_0_40px_rgba(72,216,255,0.6)]"
+              >
+                Schedule a Free Consultation
+              </Link>
+            </MagneticButton>
           </div>
         </div>
       </section>
 
-      <FooterSpeechBubble message="Let’s scope the agent that will make the biggest impact." />
+      <FooterSpeechBubble message="Let's scope the agent that will make the biggest impact." />
     </main>
   );
 }

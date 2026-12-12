@@ -8,7 +8,7 @@ import { SlimPageHeader } from "@/components/common/SlimPageHeader";
 export const metadata: Metadata = {
   title: "About Us",
   description:
-    "Meet the team behind Infinite Robots — senior engineers building AI agents, harness engineering, and AI integrations for real businesses.",
+    "Meet the team behind Infinite Robots: senior engineers building production AI agents, harness engineering, and AI integrations for real businesses.",
 };
 
 export default function AboutPage() {
@@ -50,7 +50,7 @@ export default function AboutPage() {
               <ProfileCard
                 name="Ralph"
                 title="Distributed Systems &amp; Backend Engineering"
-                bio="Ralph is our resident systems wizard — the kind of engineer
+                bio="Ralph is our resident systems wizard, the kind of engineer
                   who can summon scalable architecture from thin air and tame
                   even the most unruly distributed systems. He's led teams,
                   built platforms, and guided products from vague idea to
@@ -82,9 +82,9 @@ export default function AboutPage() {
                 name="Stewart"
                 title="Cloud Architecture & Agentic AI Engineering"
                 bio="Stewart is a full-stack engineer with 15+ years spanning
-                  datacenters, cloud, and product — including time at AWS as a Cloud
+                  datacenters, cloud, and product, including time at AWS as a Cloud
                   Architect. He builds the foundations and agentic AI systems behind
-                  modern apps: orchestration, graph workflows, deployment pipelines.
+                  modern apps: orchestration, graph workflows, and deployment pipelines.
                   If it needs to scale, integrate, or think for itself, that's his
                   domain."
                 imageUrl="/stewart.jpg"
@@ -119,27 +119,27 @@ export default function AboutPage() {
               <div className="space-y-5 text-lg leading-relaxed text-zinc-600 dark:text-zinc-300">
                 <p>Technology should reduce friction, not create it.</p>
                 <p>
-                  Our goal is to understand how your business actually works
-                  day-to-day, then build tools and systems that support that
-                  rhythm &mdash; reliably, quietly, and efficiently.
+                  Our goal is to understand how your business actually works day
+                  to day, then build tools and systems that support that rhythm
+                  reliably, quietly, and efficiently.
                 </p>
                 <p>
                   We believe people do their best work when they&rsquo;re not
-                  overwhelmed by busywork, fragmented tools, or unclear systems.
-                  Every business has tasks that need to happen consistently —
-                  follow-ups, reminders, handoffs, record-keeping, service
-                  delivery sequencing. These are the things that keep a business
-                  running, but they don&rsquo;t need to be done manually.
+                  buried in busywork, fragmented tools, or unclear systems.
+                  Every business has tasks that need to happen consistently,
+                  like follow-ups, reminders, handoffs, record-keeping, and
+                  service delivery sequencing. These keep a business running,
+                  but they don&rsquo;t need to be done by hand.
                 </p>
                 <p>
                   &ldquo;Infinite Robots&rdquo; is our way of describing the
                   systems we build: digital processes that run quietly in the
-                  background, supporting your team without demanding attention.
-                  They don&rsquo;t replace the human parts of your work — they
-                  create more space for them. Increasingly, that means AI agents
-                  working alongside your team — handling document processing,
-                  surfacing insights, and automating the workflows that used to
-                  require manual effort.
+                  background, supporting your team without demanding constant
+                  attention. They don&rsquo;t replace the human parts of your
+                  work; they make more room for them. Increasingly, that means
+                  AI agents working alongside your team to handle document
+                  processing, surface insights, and automate workflows that used
+                  to take hours of manual effort.
                 </p>
               </div>
             </div>
@@ -152,14 +152,14 @@ export default function AboutPage() {
                 What You Can Expect Working With Us
               </h2>
               <p>
-                We work in steady, transparent cycles — sharing progress early
-                and often so there are no surprises. Every project begins by
-                understanding your priorities and the realities of how your
-                business runs day-to-day. From there, we design and build
-                systems that are straightforward to use, dependable over time,
-                and flexible enough to evolve as your needs change. Our work
-                doesn&rsquo;t end at launch — we stay available to support,
-                refine, and improve as your business grows.
+                We work in steady, transparent cycles, sharing progress early
+                and often so there are no surprises. Every project starts by
+                understanding your priorities and how your business actually
+                runs day to day. From there, we design and build systems that
+                are straightforward to use, dependable over time, and flexible
+                enough to evolve as your needs change. Our work doesn&rsquo;t
+                end at launch; we stay available to support, refine, and improve
+                as your business grows.
               </p>
               <div className="space-y-5 text-lg leading-relaxed text-zinc-600 dark:text-zinc-300">
                 <div>
@@ -213,8 +213,8 @@ export default function AboutPage() {
       <section className="py-20">
         <div className="container mx-auto px-6 text-center">
           <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            We&rsquo;d like to learn how your business works &mdash; and where
-            the bottlenecks or opportunities are.
+            We&rsquo;d like to learn how your business works and where the
+            biggest bottlenecks or opportunities are.
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-zinc-600 dark:text-zinc-300 md:text-xl">
             If you&rsquo;re ready to put AI to work in your operations:

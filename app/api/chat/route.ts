@@ -153,7 +153,7 @@ export async function POST(req: Request) {
         {
           error:
             spamReason === "duplicate-flood"
-              ? "You just sent that same message — try rephrasing or wait a moment."
+              ? "You just sent that same message. Try rephrasing or wait a moment."
               : spamReason === "too-many-links"
                 ? "Please keep messages to 2 links or fewer."
                 : "Message blocked by spam protection. Please send a normal inquiry.",
