@@ -4,6 +4,8 @@ import Link from "next/link";
 
 import { FooterSpeechBubble } from "@/components/common/FooterSpeechBubble";
 import { SlimPageHeader } from "@/components/common/SlimPageHeader";
+import { ScrollReveal } from "@/components/motion/ScrollReveal";
+import { SpotlightCard } from "@/components/motion/SpotlightCard";
 
 export const metadata: Metadata = {
   title: "Our Work",
@@ -56,45 +58,54 @@ export default function WorkPage() {
           </div>
 
           <div className="grid gap-8 lg:grid-cols-2">
-            {ENGAGEMENTS.map((engagement) => {
+            {ENGAGEMENTS.map((engagement, idx) => {
               const Icon = engagement.icon;
               return (
-                <article
+                <ScrollReveal
                   key={engagement.title}
-                  className="flex flex-col gap-6 rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-white/10 dark:bg-white/5"
+                  delay={idx * 90}
+                  className="h-full"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand/10 text-brand-strong dark:bg-brand-accent/15 dark:text-brand-accent">
-                      <Icon aria-hidden="true" className="h-5 w-5" />
-                    </span>
-                    <span className="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                      {engagement.industry}
-                    </span>
-                  </div>
+                  <SpotlightCard
+                    className="group h-full rounded-2xl border border-zinc-200/90 bg-white/95 shadow-sm hover:border-brand-accent/45 hover:shadow-[0_18px_48px_rgba(0,108,221,0.12)] dark:border-white/10 dark:bg-[#0d1527]/85 dark:hover:border-sky-400/35"
+                    spotlightColor="rgba(12, 168, 211, 0.15)"
+                    tilt={3}
+                  >
+                    <article className="flex h-full flex-col gap-6 p-8">
+                      <div className="flex items-center gap-3">
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand/15 bg-brand/10 text-brand-strong transition-all duration-300 group-hover:scale-105 group-hover:bg-brand group-hover:text-white dark:border-sky-400/20 dark:bg-brand-accent/15 dark:text-[#48d8ff]">
+                          <Icon aria-hidden="true" className="h-5 w-5" />
+                        </span>
+                        <span className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                          {engagement.industry}
+                        </span>
+                      </div>
 
-                  <div className="flex flex-col gap-3">
-                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                      {engagement.client}
-                    </p>
-                    <h3 className="text-xl font-semibold tracking-tight">
-                      {engagement.title}
-                    </h3>
-                    <p className="text-base leading-relaxed text-zinc-600 dark:text-zinc-300">
-                      {engagement.summary}
-                    </p>
-                  </div>
+                      <div className="flex flex-col gap-3">
+                        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                          {engagement.client}
+                        </p>
+                        <h3 className="font-display text-xl font-semibold tracking-tight">
+                          {engagement.title}
+                        </h3>
+                        <p className="text-base leading-relaxed text-zinc-600 dark:text-zinc-300">
+                          {engagement.summary}
+                        </p>
+                      </div>
 
-                  <ul className="mt-auto flex flex-wrap gap-2">
-                    {engagement.focus.map((item) => (
-                      <li
-                        key={item}
-                        className="rounded-full border border-zinc-200 px-3 py-1 text-xs font-semibold text-zinc-600 dark:border-white/10 dark:text-zinc-300"
-                      >
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </article>
+                      <ul className="mt-auto flex flex-wrap gap-2">
+                        {engagement.focus.map((item) => (
+                          <li
+                            key={item}
+                            className="rounded-full border border-zinc-200/90 bg-zinc-50/80 px-3 py-1 font-mono text-xs font-medium text-zinc-600 transition-colors group-hover:border-brand-accent/35 dark:border-white/10 dark:bg-white/5 dark:text-sky-200"
+                          >
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </article>
+                  </SpotlightCard>
+                </ScrollReveal>
               );
             })}
           </div>
