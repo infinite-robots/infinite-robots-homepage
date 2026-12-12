@@ -19,10 +19,10 @@ import {
 
 export const runtime = "edge";
 
-// A visitor normally needs one thread per browser; this stops floods.
+// A visitor normally needs one thread per 8h session; allows resets & retries while stopping floods.
 const checkRateLimit = createMultiWindowRateLimiter([
-  { limit: 2, windowMs: 10 * 60_000 },
-  { limit: 4, windowMs: 60 * 60_000 },
+  { limit: 6, windowMs: 10 * 60_000 },
+  { limit: 15, windowMs: 60 * 60_000 },
 ]);
 
 // Discord thread type constants

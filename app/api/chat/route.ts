@@ -30,11 +30,11 @@ const MAX_TOTAL_CHARS = 24_000;
 // Includes thinking tokens; site Q&A replies are short.
 const MAX_OUTPUT_TOKENS = 2_048;
 
-// Layered limits: tight burst + sustained + hourly ceiling per client IP.
+// Layered limits: comfortable for real human conversations while stopping abuse.
 const checkRateLimit = createMultiWindowRateLimiter([
-  { limit: 6, windowMs: 60_000 },
-  { limit: 20, windowMs: 10 * 60_000 },
-  { limit: 60, windowMs: 60 * 60_000 },
+  { limit: 15, windowMs: 60_000 },
+  { limit: 50, windowMs: 10 * 60_000 },
+  { limit: 120, windowMs: 60 * 60_000 },
 ]);
 
 function messageText(message: UIMessage): string {

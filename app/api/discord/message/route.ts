@@ -14,9 +14,10 @@ import {
 
 export const runtime = "edge";
 
+// Covers both user + assistant messages logged per chat turn.
 const checkRateLimit = createMultiWindowRateLimiter([
-  { limit: 12, windowMs: 60_000 },
-  { limit: 40, windowMs: 10 * 60_000 },
+  { limit: 35, windowMs: 60_000 },
+  { limit: 120, windowMs: 10 * 60_000 },
 ]);
 
 // Discord caps message content at 2000 characters; longer text (usually a

@@ -7,7 +7,7 @@ export const CHAT_HONEYPOT_FIELD = "companyUrl";
 export const CHAT_STARTED_AT_FIELD = "startedAt";
 
 /** Minimum time (ms) between chat mount and first message submission. */
-export const MIN_CHAT_DWELL_MS = 1_500;
+export const MIN_CHAT_DWELL_MS = 1_000;
 export const MAX_CHAT_LINKS = 2;
 const REPEATED_CHAR_PATTERN = /(.)\1{11,}/;
 
