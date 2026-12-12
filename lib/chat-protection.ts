@@ -39,16 +39,17 @@ function normalizeForDupCheck(text: string): string {
  * Verifies that a browser POST request comes from our own origin.
  * Blocks cross-origin form/fetch abuse from third-party sites.
  */
-export function isAllowedOrigin(req: Request): boolean {
+export function isAllowedOrigin(req: {
+  headers: Pick<Headers, "get">;
+}): boolean {
   const origin = req.headers.get("origin");
   const referer = req.headers.get("referer");
   const host = req.headers.get("host");
 
-  // If neither Origin nor Referer is present (e.g. non-browser script hammering
-  // the endpoint directly), reject in production while keeping test environments usable.
+  // Browser POST requests send Origin (or Referer); reject requests with neither.
   const source = origin ?? referer;
   if (!source) {
-    return process.env.NODE_ENV === "test";
+    return false;
   }
 
   try {

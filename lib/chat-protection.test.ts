@@ -101,32 +101,41 @@ describe("detectChatSpam", () => {
 
 describe("isAllowedOrigin", () => {
   it("allows same-host origins", () => {
-    const req = new Request("https://infinite-robots.com/api/chat", {
-      headers: {
+    const req = {
+      headers: new Headers({
         host: "infinite-robots.com",
         origin: "https://infinite-robots.com",
-      },
-    });
+      }),
+    };
     expect(isAllowedOrigin(req)).toBe(true);
   });
 
   it("allows localhost origins", () => {
-    const req = new Request("http://localhost:3000/api/chat", {
-      headers: {
+    const req = {
+      headers: new Headers({
         host: "localhost:3000",
         origin: "http://localhost:3000",
-      },
-    });
+      }),
+    };
     expect(isAllowedOrigin(req)).toBe(true);
   });
 
   it("blocks third-party origins", () => {
-    const req = new Request("https://infinite-robots.com/api/chat", {
-      headers: {
+    const req = {
+      headers: new Headers({
         host: "infinite-robots.com",
         origin: "https://evil-bot.example",
-      },
-    });
+      }),
+    };
+    expect(isAllowedOrigin(req)).toBe(false);
+  });
+
+  it("blocks requests missing Origin and Referer", () => {
+    const req = {
+      headers: new Headers({
+        host: "infinite-robots.com",
+      }),
+    };
     expect(isAllowedOrigin(req)).toBe(false);
   });
 });
