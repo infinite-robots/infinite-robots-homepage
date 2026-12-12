@@ -30,11 +30,11 @@ const MAX_TOTAL_CHARS = 24_000;
 // Includes thinking tokens; site Q&A replies are short.
 const MAX_OUTPUT_TOKENS = 2_048;
 
-// Layered limits: tight burst + sustained + hourly ceiling per client IP.
+// Layered limits: comfortable for real human conversations while stopping abuse.
 const checkRateLimit = createMultiWindowRateLimiter([
-  { limit: 6, windowMs: 60_000 },
-  { limit: 20, windowMs: 10 * 60_000 },
-  { limit: 60, windowMs: 60 * 60_000 },
+  { limit: 15, windowMs: 60_000 },
+  { limit: 50, windowMs: 10 * 60_000 },
+  { limit: 120, windowMs: 60 * 60_000 },
 ]);
 
 function messageText(message: UIMessage): string {
@@ -48,21 +48,61 @@ function validateMessages(raw: unknown): UIMessage[] | string {
     return "messages must be a non-empty array";
   }
 
-  const messages = (raw as UIMessage[]).slice(-MAX_HISTORY_MESSAGES);
+  const sliced = (raw as UIMessage[]).slice(-MAX_HISTORY_MESSAGES);
+  const sanitized: UIMessage[] = [];
 
-  for (const message of messages) {
+  for (const message of sliced) {
     if (
       !message ||
       (message.role !== "user" && message.role !== "assistant") ||
-      !Array.isArray(message.parts) ||
-      // Only plain text is accepted from the browser: no files or tool parts.
-      message.parts.some((part) => part?.type !== "text")
+      !Array.isArray(message.parts)
     ) {
       return "Invalid message";
     }
+
+    if (message.role === "user") {
+      // Only plain text is accepted from the browser for user turns: no files or tool parts.
+      if (
+        message.parts.some(
+          (part) => part?.type !== "text" || typeof part.text !== "string",
+        )
+      ) {
+        return "Invalid message";
+      }
+      sanitized.push({
+        id: message.id,
+        role: "user",
+        parts: message.parts.map((part) => ({
+          type: "text" as const,
+          text: (part as { text: string }).text,
+        })),
+      });
+    } else {
+      // Assistant messages streamed by AI SDK v7 / Anthropic include provider &
+      // lifecycle metadata parts (e.g. "step-start", "reasoning", "custom"
+      // anthropic.message_start). Strip everything except plain text parts so
+      // only clean assistant text is forwarded back to the model.
+      const textParts = message.parts
+        .filter(
+          (part): part is { type: "text"; text: string } =>
+            part?.type === "text" && typeof part.text === "string",
+        )
+        .map((part) => ({ type: "text" as const, text: part.text }));
+      if (textParts.length > 0) {
+        sanitized.push({
+          id: message.id,
+          role: "assistant",
+          parts: textParts,
+        });
+      }
+    }
   }
 
-  const last = messages[messages.length - 1];
+  if (sanitized.length === 0) {
+    return "messages must be a non-empty array";
+  }
+
+  const last = sanitized[sanitized.length - 1];
   if (last.role !== "user") return "Last message must be from the user";
   const lastText = messageText(last).trim();
   if (!lastText) return "Message cannot be empty";
@@ -70,10 +110,10 @@ function validateMessages(raw: unknown): UIMessage[] | string {
     return `Messages must be under ${MAX_MESSAGE_CHARS} characters`;
   }
 
-  const total = messages.reduce((sum, m) => sum + messageText(m).length, 0);
+  const total = sanitized.reduce((sum, m) => sum + messageText(m).length, 0);
   if (total > MAX_TOTAL_CHARS) return "Conversation is too long";
 
-  return messages;
+  return sanitized;
 }
 
 export async function POST(req: Request) {

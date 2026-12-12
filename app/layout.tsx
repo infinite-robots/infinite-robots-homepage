@@ -8,7 +8,7 @@ import { JetBrains_Mono, Nunito_Sans, Space_Grotesk } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 
-const themeInitScript = `(function () { try { var storageKey = "ir-theme"; var className = "dark"; var root = document.documentElement; var stored = window.localStorage.getItem(storageKey); var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches; var theme = stored === "light" || stored === "dark" ? stored : prefersDark ? "dark" : "light"; root.classList.toggle(className, theme === "dark"); root.dataset.theme = theme; root.style.colorScheme = theme; } catch (error) {} })();`;
+const themeInitScript = `(function () { try { var storageKey = "ir-theme"; var className = "dark"; var root = document.documentElement; var stored = window.localStorage.getItem(storageKey); var theme = stored === "light" || stored === "dark" ? stored : "dark"; root.classList.toggle(className, theme === "dark"); root.dataset.theme = theme; root.style.colorScheme = theme; } catch (error) {} })();`;
 
 const nunitoSans = Nunito_Sans({
   variable: "--font-nunito-sans",
@@ -57,10 +57,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1120" },
-  ],
+  themeColor: "#070b14",
 };
 
 export default function RootLayout({
@@ -71,7 +68,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${nunitoSans.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${nunitoSans.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>

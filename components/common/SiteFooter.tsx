@@ -16,24 +16,11 @@ const footerLinks = [
 ];
 
 function ThemeToggle() {
-  const {
-    isReady,
-    theme,
-    systemTheme,
-    userPreference,
-    toggleTheme,
-    setThemePreference,
-  } = useTheme();
+  const { isReady, theme, toggleTheme } = useTheme();
 
   const Icon = theme === "dark" ? Sun : Moon;
   const toggleLabel =
     theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
-
-  const helperMessage = !isReady
-    ? "Loading theme preference..."
-    : userPreference === "system"
-      ? `Following system ${systemTheme} preference`
-      : `Using ${userPreference} mode`;
 
   return (
     <div className="flex flex-col items-center gap-2 text-sm text-zinc-200 dark:text-zinc-300">
@@ -59,19 +46,6 @@ function ThemeToggle() {
           {theme === "dark" ? "Light Mode" : "Dark Mode"}
         </span>
       </button>
-      {!isReady || userPreference === "system" ? (
-        <span className="text-xs text-zinc-400 dark:text-zinc-500">
-          {helperMessage}
-        </span>
-      ) : (
-        <button
-          type="button"
-          className="text-xs text-zinc-400 cursor-pointer underline-offset-4 transition hover:text-white hover:underline dark:text-zinc-500 dark:hover:text-zinc-300"
-          onClick={() => setThemePreference("system")}
-        >
-          Revert to system default
-        </button>
-      )}
     </div>
   );
 }

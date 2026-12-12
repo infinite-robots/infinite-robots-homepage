@@ -1,6 +1,13 @@
 "use client";
 
-import { AlertTriangle, Bot, Send, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Bot,
+  Clock,
+  Send,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useChatContext } from "@/components/chat/ChatContext";
 import { type ChatAntiSpamState, useAIChat } from "@/hooks/useAIChat";
@@ -13,7 +20,7 @@ import {
 
 /**
  * Chat console & widget components with AI integration, Discord logging,
- * anti-spam heuristics, and rate-limit handling.
+ * anti-spam heuristics, and live rate-limit countdown UX.
  */
 
 type MessagePart = {
@@ -39,7 +46,14 @@ type StoredMessage = {
 const STORED_MESSAGES_KEY = "ir-chat-messages";
 const MAX_STORED_MESSAGES = 10;
 const MAX_MESSAGE_LENGTH = 1500;
-const CLIENT_COOLDOWN_MS = 2_500;
+const CLIENT_COOLDOWN_MS = 1_000;
+
+function formatCountdown(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+}
 
 function extractNoticeFromError(err: Error | undefined): {
   isTransientNotice: boolean;
@@ -48,7 +62,6 @@ function extractNoticeFromError(err: Error | undefined): {
   if (!err) return null;
   const raw = err.message ?? "";
 
-  // Try parsing JSON error payload forwarded by AI SDK transport
   let parsed = raw;
   try {
     const obj = JSON.parse(raw) as { error?: string };
@@ -87,6 +100,7 @@ export function ChatConsole({
   const [notice, setNotice] = useState<string | null>(null);
   const [isCoolingDown, setIsCoolingDown] = useState(false);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [hasLoadedPreviousMessages, setHasLoadedPreviousMessages] =
     useState(false);
@@ -115,7 +129,7 @@ export function ChatConsole({
     [],
   );
 
-  // Use chat hook for AI functionality
+  // Use chat hook for AI functionality (extra fields safely defaulted for unit test mocks)
   const {
     messages,
     sendMessage,
@@ -123,6 +137,10 @@ export function ChatConsole({
     error,
     id: chatId,
     setMessages,
+    clearError,
+    rateLimitRemainingSec = 0,
+    serverNotice = null,
+    clearServerNotice,
   } = useAIChat(getAntiSpamBody);
 
   // Use Discord hook for logging
@@ -131,11 +149,19 @@ export function ChatConsole({
     antiSpamRef,
   );
 
+  const isRateLimited = rateLimitRemainingSec > 0;
   const errorInfo = extractNoticeFromError(error);
-  const isOffline =
-    (Boolean(error) && !errorInfo?.isTransientNotice) || isDiscordOffline;
-  const activeNotice =
-    notice ?? (errorInfo?.isTransientNotice ? errorInfo.message : null);
+  const hasTransientError =
+    isRateLimited ||
+    Boolean(serverNotice) ||
+    Boolean(errorInfo?.isTransientNotice);
+  const isOffline = (Boolean(error) && !hasTransientError) || isDiscordOffline;
+
+  const activeNotice = isRateLimited
+    ? null
+    : (notice ??
+      serverNotice ??
+      (errorInfo?.isTransientNotice ? errorInfo.message : null));
 
   // Load previous messages from localStorage on mount and add them to useChat's messages array
   useEffect(() => {
@@ -261,11 +287,13 @@ export function ChatConsole({
     }
   }, [messages, status, logToDiscord, getMessageText]);
 
+  const isLoading = status === "submitted" || status === "streaming";
+
   const dispatchMessage = (rawText: string) => {
     const messageText = rawText.trim();
-    if (!messageText || status !== "ready" || isOffline) return;
+    if (!messageText || isLoading || isOffline || isRateLimited) return;
 
-    // Client-side cooldown on inline contact page to prevent accidental floods
+    // Short client-side double-click cooldown on inline contact page
     if (inline && isCoolingDown) {
       setNotice("Hold on a second before sending another message.");
       return;
@@ -280,8 +308,6 @@ export function ChatConsole({
       text: messageText,
       previousUserMessages,
       honeypot: antiSpamRef.current.honeypot,
-      // Don't block legitimate automated tests or immediate starter chip clicks on client;
-      // server still enforces dwell time and full spam rules.
       startedAt: null,
     });
 
@@ -297,6 +323,8 @@ export function ChatConsole({
     }
 
     setNotice(null);
+    clearServerNotice?.();
+    clearError?.();
     setInput("");
     if (inline) {
       setIsCoolingDown(true);
@@ -316,6 +344,10 @@ export function ChatConsole({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     dispatchMessage(input);
+    // Keep keyboard focus in the chat box (including when clicking the Send button)
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   };
 
   const handleClearSession = () => {
@@ -330,9 +362,19 @@ export function ChatConsole({
     setPreviousMessagesTimestamp(null);
     setMessages([] as typeof messages);
     setNotice(null);
+    clearServerNotice?.();
+    clearError?.();
   };
 
-  const isLoading = status === "submitted" || status === "streaming";
+  const statusText = isOffline
+    ? "Offline"
+    : isRateLimited
+      ? inline
+        ? `IR-AGENT // COOLDOWN (${formatCountdown(rateLimitRemainingSec)})`
+        : `Wait ${formatCountdown(rateLimitRemainingSec)}`
+      : inline
+        ? "IR-AGENT // ONLINE"
+        : "Online";
 
   const shell = (
     <div
@@ -362,6 +404,11 @@ export function ChatConsole({
           <div className="relative flex h-2.5 w-2.5 items-center justify-center">
             {isOffline ? (
               <span className="h-2 w-2 rounded-full bg-red-500" />
+            ) : isRateLimited ? (
+              <>
+                <span className="absolute h-2.5 w-2.5 animate-ping rounded-full bg-amber-400 opacity-60" />
+                <span className="relative h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
+              </>
             ) : (
               <>
                 <span className="absolute h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400 opacity-60" />
@@ -376,7 +423,7 @@ export function ChatConsole({
                 : "text-xs font-medium text-zinc-700 dark:text-zinc-300"
             }
           >
-            {isOffline ? "Offline" : inline ? "IR-AGENT // ONLINE" : "Online"}
+            {statusText}
           </span>
         </div>
 
@@ -536,7 +583,28 @@ export function ChatConsole({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Inline rate-limit or spam notice banner */}
+      {/* Live rate-limit countdown banner */}
+      {isRateLimited && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-3 border-t border-amber-300/60 bg-amber-50/95 px-5 py-3 text-xs font-medium text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          <span className="flex items-center gap-2">
+            <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              You&rsquo;re sending messages a bit fast &mdash; you can send
+              another message in{" "}
+              <strong className="font-mono font-semibold">
+                {formatCountdown(rateLimitRemainingSec)}
+              </strong>
+              .
+            </span>
+          </span>
+        </div>
+      )}
+
+      {/* Inline spam or validation notice banner */}
       {activeNotice && (
         <div
           role="alert"
@@ -548,7 +616,10 @@ export function ChatConsole({
           </span>
           <button
             type="button"
-            onClick={() => setNotice(null)}
+            onClick={() => {
+              setNotice(null);
+              clearServerNotice?.();
+            }}
             className="cursor-pointer font-mono text-[11px] underline underline-offset-2 opacity-80 hover:opacity-100"
           >
             Dismiss
@@ -584,15 +655,24 @@ export function ChatConsole({
         </div>
 
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => {
             setInput(e.target.value);
             if (notice) setNotice(null);
           }}
-          placeholder="Type your message..."
+          placeholder={
+            isRateLimited
+              ? `Rate limited — wait ${formatCountdown(rateLimitRemainingSec)}...`
+              : "Type your message..."
+          }
           maxLength={MAX_MESSAGE_LENGTH}
-          disabled={isLoading || isOffline}
+          disabled={
+            inline
+              ? isOffline || isRateLimited
+              : isLoading || isOffline || isRateLimited
+          }
           className={
             inline
               ? "flex-1 rounded-xl border border-zinc-300/90 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/25 disabled:opacity-50 dark:border-white/15 dark:bg-[#0d162a] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#48d8ff]"
@@ -608,7 +688,13 @@ export function ChatConsole({
 
         <button
           type="submit"
-          disabled={isLoading || !input.trim() || isOffline || isCoolingDown}
+          disabled={
+            isLoading ||
+            !input.trim() ||
+            isOffline ||
+            isCoolingDown ||
+            isRateLimited
+          }
           aria-label="Send message"
           className={
             inline
@@ -616,8 +702,16 @@ export function ChatConsole({
               : "flex items-center justify-center rounded-lg bg-zinc-500 px-4 py-2 text-white transition-colors hover:bg-zinc-600 focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-600 dark:hover:bg-zinc-500"
           }
         >
-          <Send className="h-4 w-4" aria-hidden="true" />
-          {inline && <span className="hidden sm:inline">Send</span>}
+          {isRateLimited ? (
+            <span className="font-mono text-xs">
+              {formatCountdown(rateLimitRemainingSec)}
+            </span>
+          ) : (
+            <>
+              <Send className="h-4 w-4" aria-hidden="true" />
+              {inline && <span className="hidden sm:inline">Send</span>}
+            </>
+          )}
         </button>
       </form>
     </div>
