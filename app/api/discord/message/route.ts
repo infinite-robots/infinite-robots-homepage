@@ -1,6 +1,12 @@
+import {
+  CHAT_HONEYPOT_FIELD,
+  CHAT_STARTED_AT_FIELD,
+  detectChatSpam,
+  isAllowedOrigin,
+} from "@/lib/chat-protection";
 import { DISCORD_API, isChatThread, isSnowflake } from "@/lib/discord";
 import {
-  createRateLimiter,
+  createMultiWindowRateLimiter,
   getClientIP,
   jsonResponse,
   tooManyRequests,
@@ -8,7 +14,10 @@ import {
 
 export const runtime = "edge";
 
-const isRateLimited = createRateLimiter({ limit: 60, windowMs: 10 * 60_000 });
+const checkRateLimit = createMultiWindowRateLimiter([
+  { limit: 12, windowMs: 60_000 },
+  { limit: 40, windowMs: 10 * 60_000 },
+]);
 
 // Discord caps message content at 2000 characters; longer text (usually a
 // long AI reply) is truncated rather than rejected. Anything past
@@ -18,48 +27,54 @@ const MAX_CONTENT_LENGTH = 20_000;
 
 export async function POST(req: Request) {
   try {
-    // Get client IP address
-    const clientIP = getClientIP(req);
-    if (isRateLimited(clientIP ?? "unknown")) {
-      return tooManyRequests();
+    if (!isAllowedOrigin(req)) {
+      return jsonResponse({ error: "Forbidden origin" }, 403);
     }
 
-    const { threadId, content, role } = await req.json();
+    // Get client IP address
+    const clientIP = getClientIP(req);
+    const rate = checkRateLimit(clientIP ?? "unknown");
+    if (rate.limited) {
+      return tooManyRequests(rate.retryAfterSec);
+    }
+
+    const body = (await req.json()) as Record<string, unknown>;
+    const { threadId, content, role } = body;
 
     if (!threadId || !content || !role) {
-      return new Response(
-        JSON.stringify({ error: "threadId, content, and role are required" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
+      return jsonResponse(
+        { error: "threadId, content, and role are required" },
+        400,
       );
     }
 
     if (typeof content !== "string" || content.length > MAX_CONTENT_LENGTH) {
-      return new Response(
-        JSON.stringify({
-          error: `Content must be a string and less than ${MAX_CONTENT_LENGTH} characters`,
-        }),
+      return jsonResponse(
         {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
+          error: `Content must be a string and less than ${MAX_CONTENT_LENGTH} characters`,
         },
+        400,
       );
     }
 
     // Validate role
     if (role !== "user" && role !== "assistant") {
-      return new Response(
-        JSON.stringify({ error: "role must be 'user' or 'assistant'" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
+      return jsonResponse({ error: "role must be 'user' or 'assistant'" }, 400);
     }
 
-    if (!isSnowflake(threadId)) {
+    if (role === "user") {
+      const spamReason = detectChatSpam({
+        text: content,
+        honeypot: body[CHAT_HONEYPOT_FIELD],
+        startedAt: body[CHAT_STARTED_AT_FIELD],
+      });
+      if (spamReason) {
+        console.warn(`Discord message blocked by spam filter (${spamReason})`);
+        return jsonResponse({ error: "Blocked by spam protection" }, 400);
+      }
+    }
+
+    if (typeof threadId !== "string" || !isSnowflake(threadId)) {
       return jsonResponse({ error: "Invalid threadId" }, 400);
     }
 
@@ -67,10 +82,7 @@ export async function POST(req: Request) {
     const channelId = process.env.DISCORD_CHANNEL_ID;
 
     if (!botToken || !channelId) {
-      return new Response(JSON.stringify({ error: "Discord not configured" }), {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Discord not configured" }, 500);
     }
 
     if (!(await isChatThread(threadId, botToken, channelId))) {
@@ -104,22 +116,13 @@ export async function POST(req: Request) {
     if (!response.ok) {
       const error = await response.text();
       console.error("Failed to post to Discord:", error);
-      return new Response(JSON.stringify({ error: "Failed to post message" }), {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Failed to post message" }, 500);
     }
 
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse({ success: true }, 200);
   } catch (error) {
     console.error("Error posting to Discord:", error);
-    return new Response(JSON.stringify({ error: "Internal server error" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Internal server error" }, 500);
   }
 }
 

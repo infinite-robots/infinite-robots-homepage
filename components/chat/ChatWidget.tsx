@@ -1,23 +1,34 @@
 "use client";
 
-import { Bot, Send } from "lucide-react";
+import {
+  AlertTriangle,
+  Bot,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useChatContext } from "@/components/chat/ChatContext";
-import { useAIChat } from "@/hooks/useAIChat";
+import { type ChatAntiSpamState, useAIChat } from "@/hooks/useAIChat";
 import { useDiscord } from "@/hooks/useDiscord";
+import {
+  CHAT_HONEYPOT_FIELD,
+  CHAT_STARTED_AT_FIELD,
+  detectChatSpam,
+} from "@/lib/chat-protection";
 
 /**
- * Chat Widget component with AI integration and Discord logging
+ * Chat console & widget components with AI integration, Discord logging,
+ * anti-spam heuristics, and rate-limit handling.
  */
 
-// Type for message parts
 type MessagePart = {
   type: string;
   text?: string;
   content?: string;
 };
 
-// Type for messages from useChat
 type ChatMessage = {
   id: string;
   role: "user" | "assistant";
@@ -25,7 +36,6 @@ type ChatMessage = {
   content?: string | MessagePart[];
 };
 
-// Type for stored messages in localStorage
 type StoredMessage = {
   id: string;
   role: "user" | "assistant";
@@ -35,16 +45,89 @@ type StoredMessage = {
 
 const STORED_MESSAGES_KEY = "ir-chat-messages";
 const MAX_STORED_MESSAGES = 10;
+const MAX_MESSAGE_LENGTH = 1500;
+const CLIENT_COOLDOWN_MS = 2_500;
 
-export function ChatWidget() {
-  const { isOpen } = useChatContext();
+const QUICK_PROMPTS = [
+  "We want to build a production AI agent",
+  "We need evals & guardrails for an existing agent",
+  "Tell me about MCP & system integrations",
+  "I'd like to schedule a free consultation",
+];
+
+function extractNoticeFromError(err: Error | undefined): {
+  isTransientNotice: boolean;
+  message: string;
+} | null {
+  if (!err) return null;
+  const raw = err.message ?? "";
+
+  // Try parsing JSON error payload forwarded by AI SDK transport
+  let parsed = raw;
+  try {
+    const obj = JSON.parse(raw) as { error?: string };
+    if (typeof obj.error === "string") parsed = obj.error;
+  } catch {
+    // Plain text message
+  }
+
+  const lower = parsed.toLowerCase();
+  if (
+    lower.includes("too many requests") ||
+    lower.includes("rate limit") ||
+    lower.includes("429") ||
+    lower.includes("spam") ||
+    lower.includes("2 links") ||
+    lower.includes("same message")
+  ) {
+    return {
+      isTransientNotice: true,
+      message:
+        parsed || "Slow down a bit — please wait a moment and try again.",
+    };
+  }
+
+  return { isTransientNotice: false, message: parsed };
+}
+
+export function ChatConsole({
+  inline = false,
+  isOpen = true,
+}: {
+  inline?: boolean;
+  isOpen?: boolean;
+}) {
   const [input, setInput] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isCoolingDown, setIsCoolingDown] = useState(false);
+  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [hasLoadedPreviousMessages, setHasLoadedPreviousMessages] =
     useState(false);
   const [previousMessagesTimestamp, setPreviousMessagesTimestamp] = useState<
     number | null
   >(null);
+
+  // Anti-spam metadata sent with API calls (honeypot + mount timestamp)
+  const antiSpamRef = useRef<ChatAntiSpamState>({
+    honeypot: "",
+    startedAt: null,
+  });
+
+  useEffect(() => {
+    antiSpamRef.current.startedAt = Date.now();
+    return () => {
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+    };
+  }, []);
+
+  const getAntiSpamBody = useCallback(
+    () => ({
+      [CHAT_HONEYPOT_FIELD]: antiSpamRef.current.honeypot,
+      [CHAT_STARTED_AT_FIELD]: antiSpamRef.current.startedAt,
+    }),
+    [],
+  );
 
   // Use chat hook for AI functionality
   const {
@@ -54,17 +137,18 @@ export function ChatWidget() {
     error,
     id: chatId,
     setMessages,
-  } = useAIChat();
+  } = useAIChat(getAntiSpamBody);
 
   // Use Discord hook for logging
-  const { logToDiscord, isDiscordOffline } = useDiscord(chatId);
+  const { logToDiscord, isDiscordOffline } = useDiscord(chatId, antiSpamRef);
 
-  // Track overall connection status (AI + Discord)
-  // Offline if either service fails
-  const isOffline = !!error || isDiscordOffline;
+  const errorInfo = extractNoticeFromError(error);
+  const isOffline =
+    (Boolean(error) && !errorInfo?.isTransientNotice) || isDiscordOffline;
+  const activeNotice =
+    notice ?? (errorInfo?.isTransientNotice ? errorInfo.message : null);
 
   // Load previous messages from localStorage on mount and add them to useChat's messages array
-  // This is intentional - we're loading initial state from localStorage
   useEffect(() => {
     if (typeof window !== "undefined" && !hasLoadedPreviousMessages) {
       try {
@@ -72,33 +156,28 @@ export function ChatWidget() {
         if (stored) {
           const parsed = JSON.parse(stored) as StoredMessage[];
           if (Array.isArray(parsed) && parsed.length > 0) {
-            // Convert to UIMessage format and add to useChat's messages array
             const previousUIMessages = parsed.map((msg) => ({
               id: `prev-${msg.id}`,
               role: msg.role,
               parts: [{ type: "text" as const, text: msg.text }],
             }));
 
-            // Store the timestamp of the last previous message for the separator
             const lastTimestamp = parsed[parsed.length - 1]?.timestamp;
             if (lastTimestamp) {
               // eslint-disable-next-line react-hooks/set-state-in-effect
               setPreviousMessagesTimestamp(lastTimestamp);
             }
 
-            // Set messages to include previous messages
-            // This ensures they're in the messages array when sendMessage is called
             setMessages(previousUIMessages as typeof messages);
             setHasLoadedPreviousMessages(true);
 
-            // Scroll to bottom after messages are loaded
             setTimeout(() => {
               messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
             }, 100);
           }
         }
       } catch (_err) {
-        //console.error("Failed to load previous messages:", err);
+        // Ignore malformed localStorage
       }
     }
   }, [hasLoadedPreviousMessages, setMessages]);
@@ -107,28 +186,22 @@ export function ChatWidget() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  // Scroll to bottom when messages change
   useEffect(() => {
     if (messages.length > 0) {
-      // Use setTimeout to ensure DOM has rendered
       setTimeout(() => {
         scrollToBottom();
       }, 50);
     }
   }, [messages]);
 
-  // Scroll to bottom when widget opens (if there are messages)
   useEffect(() => {
     if (isOpen && messages.length > 0) {
-      // Use setTimeout to ensure DOM has rendered
       setTimeout(() => {
         scrollToBottom();
       }, 150);
     }
   }, [isOpen, messages.length]);
 
-  // Helper to get text content from a message
-  // UIMessage has a `parts` array with text parts
   const getMessageText = useCallback((message: ChatMessage): string => {
     if (Array.isArray(message.parts)) {
       return message.parts
@@ -149,16 +222,13 @@ export function ChatWidget() {
   }, []);
 
   // Log AI responses to Discord when streaming completes
-  // Track previous status to detect the transition from "streaming" to "ready"
   const prevStatusRef = useRef<string>(status);
 
   useEffect(() => {
-    // Update ref on every status change
     const wasStreaming = prevStatusRef.current === "streaming";
     const isNowReady = status === "ready";
     prevStatusRef.current = status;
 
-    // Only log when we just finished streaming (transition from streaming to ready)
     if (wasStreaming && isNowReady) {
       const lastMessage = messages[messages.length - 1];
       if (lastMessage && lastMessage.role === "assistant") {
@@ -168,20 +238,14 @@ export function ChatWidget() {
             console.error("Failed to log AI response to Discord:", err);
           });
 
-          // Save all messages to localStorage (keep last 10)
-          // Messages array now includes both previous and current messages
           if (typeof window !== "undefined") {
             try {
-              // Convert all messages from useChat to StoredMessage format
-              // Filter out messages without text content
-              // Strip "prev-" prefix when saving (it's only for UI distinction)
               const messagesToSave: StoredMessage[] = messages
                 .filter(
                   (msg) => msg.role === "user" || msg.role === "assistant",
                 )
                 .map((msg) => {
                   const text = getMessageText(msg as ChatMessage);
-                  // Remove "prev-" prefix if present (it's only for UI, not storage)
                   const originalId = msg.id.startsWith("prev-")
                     ? msg.id.replace("prev-", "")
                     : msg.id;
@@ -192,9 +256,8 @@ export function ChatWidget() {
                     timestamp: Date.now(),
                   };
                 })
-                .filter((msg) => msg.text.length > 0); // Only save messages with content
+                .filter((msg) => msg.text.length > 0);
 
-              // Keep only the last MAX_STORED_MESSAGES
               const latestMessages = messagesToSave.slice(-MAX_STORED_MESSAGES);
               localStorage.setItem(
                 STORED_MESSAGES_KEY,
@@ -209,172 +272,400 @@ export function ChatWidget() {
     }
   }, [messages, status, logToDiscord, getMessageText]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || status !== "ready" || isOffline) return;
+  const dispatchMessage = (rawText: string) => {
+    const messageText = rawText.trim();
+    if (!messageText || status !== "ready" || isOffline) return;
 
-    const messageText = input.trim();
+    // Client-side cooldown on inline contact page to prevent accidental floods
+    if (inline && isCoolingDown) {
+      setNotice("Hold on a second before sending another message.");
+      return;
+    }
 
-    // Clear input immediately for better UX
+    // Client-side pre-check so normal users get instant feedback without wasting API calls
+    const previousUserMessages = messages
+      .filter((m) => m.role === "user")
+      .map((m) => getMessageText(m as ChatMessage));
+
+    const spamReason = detectChatSpam({
+      text: messageText,
+      previousUserMessages,
+      honeypot: antiSpamRef.current.honeypot,
+      // Don't block legitimate automated tests or immediate starter chip clicks on client;
+      // server still enforces dwell time and full spam rules.
+      startedAt: null,
+    });
+
+    if (spamReason) {
+      setNotice(
+        spamReason === "duplicate-flood"
+          ? "You just sent that same message — try adding a bit more detail."
+          : spamReason === "too-many-links"
+            ? "Please keep messages to 2 links or fewer."
+            : "Message blocked by spam protection. Please enter a normal inquiry.",
+      );
+      return;
+    }
+
+    setNotice(null);
     setInput("");
+    if (inline) {
+      setIsCoolingDown(true);
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+      cooldownTimerRef.current = setTimeout(() => {
+        setIsCoolingDown(false);
+      }, CLIENT_COOLDOWN_MS);
+    }
 
-    // sendMessage will automatically include all messages in the array
-    // Previous messages are already in the messages array (loaded on mount)
     sendMessage({ text: messageText });
 
-    // Log user message to Discord separately (non-blocking)
     logToDiscord(messageText, "user").catch((err) => {
       console.error("Failed to log user message to Discord:", err);
     });
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    dispatchMessage(input);
+  };
+
+  const handleClearSession = () => {
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem(STORED_MESSAGES_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setPreviousMessagesTimestamp(null);
+    setMessages([] as typeof messages);
+    setNotice(null);
+  };
+
   const isLoading = status === "submitted" || status === "streaming";
 
-  if (!isOpen) return null;
+  const shell = (
+    <div
+      className={
+        inline
+          ? "relative mx-auto flex h-[640px] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_24px_80px_rgba(6,10,20,0.12)] backdrop-blur-xl dark:border-sky-400/25 dark:bg-[#091020]/90 dark:shadow-[0_28px_90px_rgba(0,0,0,0.7)]"
+          : "flex h-[600px] w-[400px] flex-col overflow-hidden rounded-b-xl border-2 border-t-0 border-zinc-400 bg-zinc-200 shadow-2xl dark:border-zinc-600 dark:bg-zinc-800"
+      }
+    >
+      {/* Top luminous gradient hairline for inline cybernetic console */}
+      {inline && (
+        <div
+          aria-hidden="true"
+          className="h-[2px] w-full bg-linear-to-r from-brand via-[#48d8ff] to-brand-accent"
+        />
+      )}
+
+      {/* Status bar */}
+      <div
+        className={
+          inline
+            ? "flex items-center justify-between border-b border-zinc-200/80 bg-zinc-50/90 px-5 py-3.5 dark:border-white/10 dark:bg-[#060b17]/90"
+            : "flex items-center justify-between border-b border-zinc-300 bg-zinc-300 px-4 py-1.5 dark:border-zinc-700 dark:bg-zinc-800"
+        }
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex h-2.5 w-2.5 items-center justify-center">
+            {isOffline ? (
+              <span className="h-2 w-2 rounded-full bg-red-500" />
+            ) : (
+              <>
+                <span className="absolute h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              </>
+            )}
+          </div>
+          <span
+            className={
+              inline
+                ? "font-mono text-xs font-semibold uppercase tracking-[0.18em] text-zinc-700 dark:text-sky-200"
+                : "text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            }
+          >
+            {isOffline ? "Offline" : inline ? "IR-AGENT // ONLINE" : "Online"}
+          </span>
+        </div>
+
+        {inline && (
+          <div className="flex items-center gap-3">
+            <span className="hidden items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/5 dark:text-zinc-400 sm:inline-flex">
+              <ShieldCheck
+                className="h-3.5 w-3.5 text-brand-accent"
+                aria-hidden="true"
+              />
+              Spam-Protected
+            </span>
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearSession}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 transition-colors hover:border-red-300 hover:text-red-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300 dark:hover:border-red-400/40 dark:hover:text-red-300"
+                aria-label="Clear chat history"
+              >
+                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Messages area */}
+      <div
+        className={
+          inline
+            ? "flex-1 overflow-y-auto bg-linear-to-b from-zinc-50/60 to-white p-5 dark:from-[#080f1f] dark:to-[#070b16] sm:p-7"
+            : "flex-1 overflow-y-auto bg-zinc-200 p-5 dark:bg-zinc-900/50"
+        }
+      >
+        {isOffline ? (
+          <div className="flex h-full items-center justify-center">
+            <div className="text-center">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-200 dark:bg-white/10">
+                <Bot className="h-6 w-6 text-zinc-600 dark:text-zinc-400" />
+              </div>
+              <p className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                Chat service offline, try again later.
+              </p>
+            </div>
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-6">
+            <div className="max-w-md text-center">
+              <div
+                className={
+                  inline
+                    ? "mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-brand/20 bg-linear-to-br from-brand to-brand-accent text-white shadow-[0_8px_28px_rgba(0,108,221,0.35)]"
+                    : "mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-300 dark:bg-zinc-700"
+                }
+              >
+                <Bot
+                  className={
+                    inline
+                      ? "h-7 w-7 text-white"
+                      : "h-6 w-6 text-zinc-700 dark:text-zinc-400"
+                  }
+                />
+              </div>
+              <p className="font-display text-xl font-semibold text-zinc-900 dark:text-zinc-100">
+                Hi! How can we help?
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                Ask us about our services, pricing, or tell us about your
+                project &mdash; leave your email or phone number and our
+                engineers will follow up.
+              </p>
+            </div>
+
+            {inline && (
+              <div className="flex max-w-xl flex-wrap justify-center gap-2">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => dispatchMessage(prompt)}
+                    className="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-accent/60 hover:text-brand-strong hover:shadow-md dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-sky-400/50 dark:hover:bg-sky-400/10 dark:hover:text-white"
+                  >
+                    <Sparkles
+                      className="h-3 w-3 text-brand-accent transition-transform group-hover:rotate-12"
+                      aria-hidden="true"
+                    />
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {messages.map((message, index) => {
+              const messageText = getMessageText(message as ChatMessage);
+              const isPreviousMessage = message.id.startsWith("prev-");
+              const isLastPreviousMessage =
+                isPreviousMessage &&
+                (index === messages.length - 1 ||
+                  !messages[index + 1]?.id.startsWith("prev-"));
+
+              return (
+                <div key={message.id}>
+                  <div
+                    className={`flex items-end gap-2.5 ${
+                      message.role === "user" ? "justify-end" : "justify-start"
+                    }`}
+                  >
+                    {inline && message.role === "assistant" && (
+                      <span
+                        aria-hidden="true"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-brand-accent/30 bg-brand-accent/15 text-brand-strong dark:text-[#48d8ff]"
+                      >
+                        <Bot className="h-4 w-4" />
+                      </span>
+                    )}
+                    <div
+                      className={
+                        inline
+                          ? `max-w-[82%] break-words rounded-2xl px-4 py-3 shadow-xs ${
+                              message.role === "user"
+                                ? "rounded-br-sm bg-linear-to-br from-brand to-[#0a82e0] text-white shadow-[0_6px_20px_rgba(0,108,221,0.25)]"
+                                : "rounded-bl-sm border border-zinc-200/90 bg-white text-zinc-900 dark:border-white/10 dark:bg-[#0f182e] dark:text-zinc-100"
+                            }`
+                          : `max-w-[80%] break-words rounded-xl px-4 py-2.5 shadow-sm ${
+                              message.role === "user"
+                                ? "bg-zinc-500 text-white ring-1 ring-zinc-400 dark:bg-zinc-600 dark:ring-zinc-500"
+                                : "bg-zinc-100 text-zinc-900 ring-1 ring-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700"
+                            }`
+                      }
+                    >
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap break-words sm:text-[15px]">
+                        {messageText}
+                      </p>
+                    </div>
+                  </div>
+
+                  {isLastPreviousMessage && previousMessagesTimestamp && (
+                    <div className="my-5 flex items-center gap-3">
+                      <div className="flex-1 border-t border-zinc-300 dark:border-white/15" />
+                      <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Resuming chat session from{" "}
+                        {new Date(
+                          previousMessagesTimestamp,
+                        ).toLocaleDateString()}
+                      </span>
+                      <div className="flex-1 border-t border-zinc-300 dark:border-white/15" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {isLoading && (
+              <div className="flex items-end gap-2.5 justify-start">
+                {inline && (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-brand-accent/30 bg-brand-accent/15 text-brand-strong dark:text-[#48d8ff]"
+                  >
+                    <Bot className="h-4 w-4" />
+                  </span>
+                )}
+                <div className="rounded-2xl border border-zinc-200/90 bg-white px-4 py-3 dark:border-white/10 dark:bg-[#0f182e]">
+                  <div className="flex gap-1.5">
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-brand-accent [animation-delay:-0.3s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-brand-accent [animation-delay:-0.15s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-brand-accent" />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Inline rate-limit or spam notice banner */}
+      {activeNotice && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 border-t border-amber-300/60 bg-amber-50/95 px-5 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {activeNotice}
+          </span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="cursor-pointer font-mono text-[11px] underline underline-offset-2 opacity-80 hover:opacity-100"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Input form */}
+      <form
+        onSubmit={handleSubmit}
+        className={
+          inline
+            ? "relative flex items-center gap-3 border-t border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-white/10 dark:bg-[#060b17]/95 sm:px-5"
+            : "flex gap-2 border-t border-zinc-300 bg-zinc-200 p-4 dark:border-zinc-700 dark:bg-zinc-800"
+        }
+      >
+        {/* Honeypot input: hidden from humans & screen readers, catches form/chat bots */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-[9999px] h-px w-px overflow-hidden"
+        >
+          <label htmlFor={CHAT_HONEYPOT_FIELD}>Company URL</label>
+          <input
+            id={CHAT_HONEYPOT_FIELD}
+            name={CHAT_HONEYPOT_FIELD}
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            onChange={(e) => {
+              antiSpamRef.current.honeypot = e.target.value;
+            }}
+          />
+        </div>
+
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => {
+            setInput(e.target.value);
+            if (notice) setNotice(null);
+          }}
+          placeholder="Type your message..."
+          maxLength={MAX_MESSAGE_LENGTH}
+          disabled={isLoading || isOffline}
+          className={
+            inline
+              ? "flex-1 rounded-xl border border-zinc-300/90 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/25 disabled:opacity-50 dark:border-white/15 dark:bg-[#0d162a] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#48d8ff]"
+              : "flex-1 rounded-lg border-2 border-zinc-400 bg-zinc-100 px-4 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-500/20 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:focus:bg-zinc-800 dark:focus:ring-zinc-500/20 disabled:opacity-50"
+          }
+        />
+
+        {inline && input.length > MAX_MESSAGE_LENGTH - 250 && (
+          <span className="hidden font-mono text-[11px] text-zinc-400 sm:inline">
+            {MAX_MESSAGE_LENGTH - input.length}
+          </span>
+        )}
+
+        <button
+          type="submit"
+          disabled={isLoading || !input.trim() || isOffline || isCoolingDown}
+          aria-label="Send message"
+          className={
+            inline
+              ? "ir-btn-sheen inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-linear-to-r from-brand to-brand-accent px-5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(0,108,221,0.35)] transition-all hover:shadow-[0_0_28px_rgba(72,216,255,0.55)] disabled:cursor-not-allowed disabled:opacity-45"
+              : "flex items-center justify-center rounded-lg bg-zinc-500 px-4 py-2 text-white transition-colors hover:bg-zinc-600 focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-600 dark:hover:bg-zinc-500"
+          }
+        >
+          <Send className="h-4 w-4" aria-hidden="true" />
+          {inline && <span className="hidden sm:inline">Send</span>}
+        </button>
+      </form>
+    </div>
+  );
+
+  if (inline) return shell;
 
   return (
     <div className="fixed left-0 top-16 z-50 w-full">
-      <div className="container mx-auto pl-3">
-        <div className="flex h-[600px] w-[400px] flex-col overflow-hidden rounded-b-xl border-2 border-t-0 border-zinc-400 bg-zinc-200 shadow-2xl dark:border-zinc-600 dark:bg-zinc-800">
-          {/* Status bar - thin techy header */}
-          <div className="flex items-center justify-between border-b border-zinc-300 bg-zinc-300 px-4 py-1.5 dark:border-zinc-700 dark:bg-zinc-800">
-            <div className="flex items-center gap-2">
-              <div className="relative flex h-2 w-2 items-center">
-                {isOffline ? (
-                  <>
-                    <span className="absolute h-2 w-2 rounded-full bg-red-500"></span>
-                    <span className="absolute h-2 w-2 rounded-full bg-red-500 opacity-75"></span>
-                  </>
-                ) : (
-                  <>
-                    <span className="absolute h-2 w-2 animate-pulse rounded-full bg-green-500"></span>
-                    <span className="absolute h-2 w-2 rounded-full bg-green-500 opacity-75"></span>
-                  </>
-                )}
-              </div>
-              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                {isOffline ? "Offline" : "Online"}
-              </span>
-            </div>
-          </div>
-
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto bg-zinc-200 p-5 dark:bg-zinc-900/50">
-            {isOffline ? (
-              <div className="flex h-full items-center justify-center">
-                <div className="text-center">
-                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-300 dark:bg-zinc-700">
-                    <Bot className="h-6 w-6 text-zinc-700 dark:text-zinc-400" />
-                  </div>
-                  <p className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                    Chat service offline, try again later.
-                  </p>
-                </div>
-              </div>
-            ) : messages.length === 0 ? (
-              <div className="flex h-full items-center justify-center">
-                <div className="text-center">
-                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-300 dark:bg-zinc-700">
-                    <Bot className="h-6 w-6 text-zinc-700 dark:text-zinc-400" />
-                  </div>
-                  <p className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                    Hi! How can we help?
-                  </p>
-                  <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                    Ask us about our services, pricing, or anything else.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {/* All messages from useChat (includes previous + current) */}
-                {messages.map((message, index) => {
-                  const messageText = getMessageText(message as ChatMessage);
-                  const isPreviousMessage = message.id.startsWith("prev-");
-                  const isLastPreviousMessage =
-                    isPreviousMessage &&
-                    (index === messages.length - 1 ||
-                      !messages[index + 1]?.id.startsWith("prev-"));
-
-                  return (
-                    <div key={message.id}>
-                      <div
-                        className={`flex ${
-                          message.role === "user"
-                            ? "justify-end"
-                            : "justify-start"
-                        }`}
-                      >
-                        <div
-                          className={`max-w-[80%] break-words rounded-xl px-4 py-2.5 shadow-sm ${
-                            message.role === "user"
-                              ? "bg-zinc-500 text-white ring-1 ring-zinc-400 dark:bg-zinc-600 dark:ring-zinc-500"
-                              : "bg-zinc-100 text-zinc-900 ring-1 ring-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700"
-                          }`}
-                        >
-                          <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                            {messageText}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Separator after last previous message */}
-                      {isLastPreviousMessage && previousMessagesTimestamp && (
-                        <div className="my-4 flex items-center gap-3">
-                          <div className="flex-1 border-t border-zinc-400 dark:border-zinc-600"></div>
-                          <span className="text-xs text-zinc-600 dark:text-zinc-400">
-                            Resuming chat session from{" "}
-                            {new Date(
-                              previousMessagesTimestamp,
-                            ).toLocaleDateString()}
-                          </span>
-                          <div className="flex-1 border-t border-zinc-400 dark:border-zinc-600"></div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {isLoading && (
-                  <div className="flex justify-start">
-                    <div className="max-w-[80%] rounded-xl bg-zinc-100 px-4 py-2.5 ring-1 ring-zinc-300 dark:bg-zinc-800 dark:ring-zinc-700">
-                      <div className="flex gap-1.5">
-                        <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-600 [animation-delay:-0.3s]"></span>
-                        <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-600 [animation-delay:-0.15s]"></span>
-                        <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-600"></span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Input */}
-          <form
-            onSubmit={handleSubmit}
-            className="flex gap-2 border-t border-zinc-300 bg-zinc-200 p-4 dark:border-zinc-700 dark:bg-zinc-800"
-          >
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Type your message..."
-              maxLength={2000}
-              disabled={isLoading || isOffline}
-              className="flex-1 rounded-lg border-2 border-zinc-400 bg-zinc-100 px-4 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-500/20 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:focus:bg-zinc-800 dark:focus:ring-zinc-500/20 disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={isLoading || !input.trim() || isOffline}
-              aria-label="Send message"
-              className="flex items-center justify-center rounded-lg bg-zinc-500 px-4 py-2 text-white transition-colors hover:bg-zinc-600 focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-600 dark:hover:bg-zinc-500"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          </form>
-        </div>
-      </div>
+      <div className="container mx-auto pl-3">{shell}</div>
     </div>
   );
+}
+
+/**
+ * Floating chat widget wrapper (retained for context-driven usage & tests).
+ */
+export function ChatWidget() {
+  const { isOpen } = useChatContext();
+  if (!isOpen) return null;
+  return <ChatConsole inline={false} isOpen={isOpen} />;
 }

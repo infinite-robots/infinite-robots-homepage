@@ -20,6 +20,14 @@ interface SignalPacket {
   color: string;
 }
 
+interface Shockwave {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+}
+
 interface NeuralMeshCanvasProps {
   className?: string;
   nodeCount?: number;
@@ -54,6 +62,7 @@ export function NeuralMeshCanvas({
     let dpr = 1;
     let nodes: NodePoint[] = [];
     let packets: SignalPacket[] = [];
+    const shockwaves: Shockwave[] = [];
     let rafId = 0;
     let isVisible = true;
     const pointer = { x: -9999, y: -9999, active: false };
@@ -219,6 +228,43 @@ export function NeuralMeshCanvas({
         }
       }
 
+      // Advance & draw shockwaves (triggered by interactive header logo pulse)
+      if (!reduceMotion && shockwaves.length > 0) {
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const wave = shockwaves[i];
+          wave.radius += 11;
+          const progress = wave.radius / wave.maxRadius;
+          if (progress >= 1) {
+            shockwaves.splice(i, 1);
+            continue;
+          }
+
+          // Gently energize nodes near the shockwave front
+          for (const node of nodes) {
+            const dx = node.x - wave.x;
+            const dy = node.y - wave.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 1 && Math.abs(dist - wave.radius) < 36) {
+              const kick = (1 - progress) * 0.45;
+              node.vx += (dx / dist) * kick;
+              node.vy += (dy / dist) * kick;
+            }
+          }
+
+          const alpha = (1 - progress) * 0.7;
+          ctx.beginPath();
+          ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+          ctx.strokeStyle = wave.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 2.2 * (1 - progress) + 0.6;
+          ctx.shadowColor = wave.color;
+          ctx.shadowBlur = 16;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
+        }
+      }
+
       // Draw nodes
       const t = time * 0.002;
       for (const node of nodes) {
@@ -294,8 +340,43 @@ export function NeuralMeshCanvas({
       }
     };
 
+    const onLogoPulse = () => {
+      if (reduceMotion) return;
+      const originX = width * 0.5;
+      const originY = height * 0.22;
+      const maxR = Math.hypot(width, height) * 0.72;
+      shockwaves.push({
+        x: originX,
+        y: originY,
+        radius: 10,
+        maxRadius: maxR,
+        color: shockwaves.length % 2 === 0 ? "#48d8ff" : "#f28b74",
+      });
+
+      // Burst extra glowing signal packets across connected nodes
+      const maxDist = width < 640 ? 110 : 155;
+      for (let i = 0; i < nodes.length && packets.length < 36; i++) {
+        for (let j = i + 1; j < nodes.length && packets.length < 36; j++) {
+          if (
+            Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y) <
+            maxDist
+          ) {
+            packets.push({
+              fromIdx: i,
+              toIdx: j,
+              progress: 0,
+              speed: 0.025 + Math.random() * 0.02,
+              color: Math.random() < 0.3 ? "#f28b74" : "#90f0ff",
+            });
+            break;
+          }
+        }
+      }
+    };
+
     if (interactive && !reduceMotion) {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("ir:logo-pulse", onLogoPulse);
     }
 
     if (reduceMotion) {
@@ -309,6 +390,7 @@ export function NeuralMeshCanvas({
       io.disconnect();
       if (interactive && !reduceMotion) {
         window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("ir:logo-pulse", onLogoPulse);
       }
       if (rafId) window.cancelAnimationFrame(rafId);
     };

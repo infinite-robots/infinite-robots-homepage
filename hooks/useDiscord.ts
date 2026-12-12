@@ -1,16 +1,24 @@
 "use client";
 
-import { useCallback, useState, useEffect } from "react";
+import { type RefObject, useCallback, useState, useEffect } from "react";
+import {
+  CHAT_HONEYPOT_FIELD,
+  CHAT_STARTED_AT_FIELD,
+} from "@/lib/chat-protection";
+import type { ChatAntiSpamState } from "./useAIChat";
 
 const DISCORD_THREAD_ID_KEY = "ir-discord-thread-id";
 
 /**
  * Hook for Discord logging functionality
  * Handles thread creation and message logging to Discord
- * Tracks offline state based on non-200 responses
+ * Tracks offline state based on 5xx / network failures (not 400/429 spam/rate-limit blocks)
  * Persists discordThreadId in localStorage
  */
-export function useDiscord(chatId: string | undefined) {
+export function useDiscord(
+  chatId: string | undefined,
+  antiSpamRef?: RefObject<ChatAntiSpamState>,
+) {
   const [discordThreadId, setDiscordThreadId] = useState<string | null>(null);
   const [isDiscordOffline, setIsDiscordOffline] = useState(false);
 
@@ -60,13 +68,17 @@ export function useDiscord(chatId: string | undefined) {
           body: JSON.stringify({
             chatId,
             firstMessage: firstMessage || "Chat session started",
+            [CHAT_HONEYPOT_FIELD]: antiSpamRef?.current?.honeypot ?? "",
+            [CHAT_STARTED_AT_FIELD]: antiSpamRef?.current?.startedAt ?? null,
           }),
         });
 
         if (!response.ok) {
           const errorText = await response.text();
           console.error("Failed to create Discord thread:", errorText);
-          setIsDiscordOffline(true);
+          if (response.status >= 500) {
+            setIsDiscordOffline(true);
+          }
           return null;
         }
 
@@ -85,7 +97,7 @@ export function useDiscord(chatId: string | undefined) {
         return null;
       }
     },
-    [discordThreadId, chatId],
+    [discordThreadId, chatId, antiSpamRef],
   );
 
   // Log message to Discord (completely separate from AI chat)
@@ -111,13 +123,17 @@ export function useDiscord(chatId: string | undefined) {
             threadId,
             content,
             role,
+            [CHAT_HONEYPOT_FIELD]: antiSpamRef?.current?.honeypot ?? "",
+            [CHAT_STARTED_AT_FIELD]: antiSpamRef?.current?.startedAt ?? null,
           }),
         });
 
         if (!response.ok) {
           const errorText = await response.text();
           console.error("Failed to log message to Discord:", errorText);
-          setIsDiscordOffline(true);
+          if (response.status >= 500) {
+            setIsDiscordOffline(true);
+          }
         } else {
           // Success - clear offline state
           setIsDiscordOffline(false);
@@ -127,7 +143,7 @@ export function useDiscord(chatId: string | undefined) {
         setIsDiscordOffline(true);
       }
     },
-    [discordThreadId, chatId, getOrCreateDiscordThread],
+    [discordThreadId, chatId, getOrCreateDiscordThread, antiSpamRef],
   );
 
   return {

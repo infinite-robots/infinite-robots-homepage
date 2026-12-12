@@ -6,9 +6,15 @@ import {
   convertToModelMessages,
   type UIMessage,
 } from "ai";
+import {
+  CHAT_HONEYPOT_FIELD,
+  CHAT_STARTED_AT_FIELD,
+  detectChatSpam,
+  isAllowedOrigin,
+} from "@/lib/chat-protection";
 import { CHAT_SYSTEM_PROMPT } from "@/lib/prompts/chat-system-prompt";
 import {
-  createRateLimiter,
+  createMultiWindowRateLimiter,
   getClientIP,
   jsonResponse,
   tooManyRequests,
@@ -19,12 +25,17 @@ export const runtime = "edge";
 // The widget resends stored history with every message, so long-lived chats
 // are trimmed to the most recent turns rather than rejected.
 const MAX_HISTORY_MESSAGES = 30;
-const MAX_MESSAGE_CHARS = 2_000;
-const MAX_TOTAL_CHARS = 30_000;
+const MAX_MESSAGE_CHARS = 1_500;
+const MAX_TOTAL_CHARS = 24_000;
 // Includes thinking tokens; site Q&A replies are short.
 const MAX_OUTPUT_TOKENS = 2_048;
 
-const isRateLimited = createRateLimiter({ limit: 20, windowMs: 5 * 60_000 });
+// Layered limits: tight burst + sustained + hourly ceiling per client IP.
+const checkRateLimit = createMultiWindowRateLimiter([
+  { limit: 6, windowMs: 60_000 },
+  { limit: 20, windowMs: 10 * 60_000 },
+  { limit: 60, windowMs: 60 * 60_000 },
+]);
 
 function messageText(message: UIMessage): string {
   return message.parts
@@ -53,7 +64,9 @@ function validateMessages(raw: unknown): UIMessage[] | string {
 
   const last = messages[messages.length - 1];
   if (last.role !== "user") return "Last message must be from the user";
-  if (messageText(last).length > MAX_MESSAGE_CHARS) {
+  const lastText = messageText(last).trim();
+  if (!lastText) return "Message cannot be empty";
+  if (lastText.length > MAX_MESSAGE_CHARS) {
     return `Messages must be under ${MAX_MESSAGE_CHARS} characters`;
   }
 
@@ -65,14 +78,48 @@ function validateMessages(raw: unknown): UIMessage[] | string {
 
 export async function POST(req: Request) {
   try {
-    if (isRateLimited(getClientIP(req) ?? "unknown")) {
-      return tooManyRequests();
+    if (!isAllowedOrigin(req)) {
+      return jsonResponse({ error: "Forbidden origin" }, 403);
     }
 
-    const { messages: rawMessages } = await req.json();
-    const messages = validateMessages(rawMessages);
+    const clientIP = getClientIP(req) ?? "unknown";
+    const rate = checkRateLimit(clientIP);
+    if (rate.limited) {
+      return tooManyRequests(rate.retryAfterSec);
+    }
+
+    const body = (await req.json()) as Record<string, unknown>;
+    const messages = validateMessages(body.messages);
     if (typeof messages === "string") {
       return jsonResponse({ error: messages }, 400);
+    }
+
+    const lastText = messageText(messages[messages.length - 1]);
+    const previousUserMessages = messages
+      .slice(0, -1)
+      .filter((m) => m.role === "user")
+      .map(messageText);
+
+    const spamReason = detectChatSpam({
+      text: lastText,
+      previousUserMessages,
+      honeypot: body[CHAT_HONEYPOT_FIELD],
+      startedAt: body[CHAT_STARTED_AT_FIELD],
+    });
+
+    if (spamReason) {
+      console.warn(`Chat message blocked by spam filter (${spamReason})`);
+      return jsonResponse(
+        {
+          error:
+            spamReason === "duplicate-flood"
+              ? "You just sent that same message — try rephrasing or wait a moment."
+              : spamReason === "too-many-links"
+                ? "Please keep messages to 2 links or fewer."
+                : "Message blocked by spam protection. Please send a normal inquiry.",
+        },
+        400,
+      );
     }
 
     // Convert UIMessages to ModelMessages for streamText

@@ -3,9 +3,8 @@
 import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { useChatContext } from "@/components/chat/ChatContext";
 import { ScrollProgressBar } from "@/components/motion/ScrollProgressBar";
 
 const NAV_ITEMS = [
@@ -16,11 +15,30 @@ const NAV_ITEMS = [
   { href: "/contact", label: "Contact" },
 ];
 
+const PULSE_MESSAGES = [
+  "NEURAL MESH // PULSE SENT",
+  "INFINITY CORE // RESONATING",
+  "BEEP BOOP // ALL ROBOTS ONLINE",
+  "OVERCLOCK // 128% FLUX",
+  "AUTONOMOUS SWARM // SYNCED",
+];
+
+const SPARK_VECTORS = [
+  { tx: "28px", ty: "-18px", color: "#48d8ff" },
+  { tx: "36px", ty: "6px", color: "#006cdd" },
+  { tx: "22px", ty: "22px", color: "#f28b74" },
+  { tx: "-18px", ty: "-20px", color: "#48d8ff" },
+  { tx: "-24px", ty: "16px", color: "#0ca8d3" },
+  { tx: "4px", ty: "-26px", color: "#90f0ff" },
+];
+
 export function ResponsiveHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pulseCount, setPulseCount] = useState(0);
+  const [pulseActive, setPulseActive] = useState(false);
+  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mobileNavId = useId();
   const pathname = usePathname();
-  const { toggleChat, hasNotification, isOpen, closeChat } = useChatContext();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -30,27 +48,63 @@ export function ResponsiveHeader() {
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    };
   }, []);
+
+  const handleLogoClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    setMobileOpen(false);
+
+    if (pathname !== "/") {
+      // Let Next.js Link navigate to homepage
+      return;
+    }
+
+    e.preventDefault();
+
+    // If scrolled down on the homepage, glide back to the top
+    if (window.scrollY > 40) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    // Already at the top of the homepage: trigger interactive cybernetic pulse!
+    const nextCount = pulseCount + 1;
+    setPulseCount(nextCount);
+    setPulseActive(true);
+
+    window.dispatchEvent(
+      new CustomEvent("ir:logo-pulse", { detail: { count: nextCount } }),
+    );
+
+    if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = setTimeout(() => {
+      setPulseActive(false);
+    }, 2600);
+  };
+
+  const pulseLabel =
+    pulseCount > PULSE_MESSAGES.length
+      ? `SINGULARITY READY [x${pulseCount}]`
+      : PULSE_MESSAGES[(Math.max(1, pulseCount) - 1) % PULSE_MESSAGES.length];
 
   return (
     <header className="sticky top-0 z-50 border-b border-zinc-200/80 bg-white/85 backdrop-blur-xl transition-colors duration-300 dark:border-white/10 dark:bg-[#060a14]/85">
       <div className="container mx-auto flex h-16 items-stretch justify-between px-4 sm:px-6">
-        <div className="flex h-full items-center gap-1">
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              toggleChat();
-              setMobileOpen(false);
-            }}
-            className="relative inline-flex shrink-0 cursor-pointer items-center py-2 transition-opacity duration-300 hover:opacity-85 focus:outline-none focus:ring-0 active:outline-none"
-            style={{ outline: "none" }}
-            onMouseDown={(e) => e.preventDefault()}
-            aria-label="Open chat"
+        <div className="relative flex h-full items-center">
+          <Link
+            href="/"
+            onClick={handleLogoClick}
+            aria-label="Infinite Robots home"
+            className={`group relative inline-flex shrink-0 items-center py-2 transition-transform duration-300 hover:opacity-90 active:scale-[0.98] ${
+              pulseActive ? "ir-logo-jolt" : ""
+            }`}
           >
             <Image
               src="/wordmark-dark.svg"
-              alt="Infinite Robots logo - click to chat"
+              alt="Infinite Robots"
               width={912}
               height={98}
               className="block h-5 w-auto sm:h-6 dark:hidden"
@@ -58,32 +112,51 @@ export function ResponsiveHeader() {
             />
             <Image
               src="/wordmark-white.svg"
-              alt="Infinite Robots logo - click to chat"
+              alt="Infinite Robots"
               width={912}
               height={98}
               className="hidden h-5 w-auto sm:h-6 dark:block"
               priority
             />
-            {hasNotification && (
-              <span className="absolute -right-2 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 ring-2 ring-white dark:ring-[#060a14]">
-                <span className="h-2 w-2 rounded-full bg-white"></span>
+
+            {/* Radiating shockwave & sparks anchored near the blue underscore cursor */}
+            {pulseCount > 0 && (
+              <span
+                key={pulseCount}
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-1 bottom-2 flex items-center justify-center"
+              >
+                <span className="ir-logo-shockwave h-5 w-5 rounded-full border-2 border-[#48d8ff]" />
+                {SPARK_VECTORS.map((spark, idx) => (
+                  <span
+                    key={idx}
+                    className="ir-logo-spark absolute h-1.5 w-1.5 rounded-full"
+                    style={
+                      {
+                        backgroundColor: spark.color,
+                        boxShadow: `0 0 8px ${spark.color}`,
+                        "--spark-x": spark.tx,
+                        "--spark-y": spark.ty,
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
               </span>
             )}
-          </button>
-          {/* Close chat button - only show when chat is open */}
-          {isOpen && (
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                closeChat();
-                setMobileOpen(false);
-              }}
-              className="ml-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-zinc-600 transition-all hover:bg-zinc-200/70 hover:text-zinc-900 active:scale-95 dark:text-white/80 dark:hover:bg-white/20 dark:hover:text-white"
-              aria-label="Close chat"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+          </Link>
+
+          {/* Brief interactive HUD toast when triggered at top of homepage */}
+          <div
+            aria-live="polite"
+            className={`pointer-events-none absolute left-0 top-[calc(100%+8px)] z-50 whitespace-nowrap rounded-lg border border-sky-400/40 bg-[#070d1c]/95 px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-sky-200 shadow-[0_10px_30px_rgba(0,108,221,0.35)] backdrop-blur-md transition-all duration-300 ${
+              pulseActive
+                ? "translate-y-0 opacity-100"
+                : "-translate-y-2 opacity-0"
+            }`}
+          >
+            <span className="mr-1.5 text-[#48d8ff]">&gt;_</span>
+            {pulseLabel}
+          </div>
         </div>
 
         <nav className="hidden items-center gap-8 py-4 text-sm font-medium md:flex">

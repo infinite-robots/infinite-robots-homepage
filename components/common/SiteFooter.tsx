@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { Moon, Sun } from "lucide-react";
 
 import { RobotMascot } from "./RobotMascot";
 import { useTheme } from "./ThemeProvider";
-import { useChatContext } from "@/components/chat/ChatContext";
 
 const footerLinks = [
   { label: "Home", href: "/" },
@@ -77,7 +77,18 @@ function ThemeToggle() {
 }
 
 export function SiteFooter() {
-  const { openChat } = useChatContext();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const handleMascotActivate = () => {
+    if (pathname === "/contact") {
+      document
+        .getElementById("contact-chat")
+        ?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      router.push("/contact");
+    }
+  };
 
   return (
     <footer className="relative overflow-hidden border-t border-white/10 bg-[#060a14] pt-10 pb-16 text-zinc-300 transition-colors duration-300">
@@ -86,7 +97,7 @@ export function SiteFooter() {
         className="pointer-events-none absolute left-1/2 top-0 h-56 w-[480px] -translate-x-1/2 rounded-full bg-brand/15 blur-3xl"
       />
       <div className="container relative mx-auto flex flex-col items-center gap-10 px-6">
-        <RobotMascot onActivate={openChat} />
+        <RobotMascot onActivate={handleMascotActivate} />
 
         <nav className="flex flex-wrap justify-center gap-x-5 gap-y-4 text-sm font-medium text-zinc-200 sm:gap-x-10 dark:text-zinc-300">
           {footerLinks.map((link) => (
