@@ -34,8 +34,8 @@ export function ResponsiveHeader() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#060a14]/85 backdrop-blur-xl transition-colors">
-      <div className="container mx-auto flex h-16 items-stretch justify-between pl-3 pr-6">
+    <header className="sticky top-0 z-50 border-b border-zinc-200/80 bg-white/85 backdrop-blur-xl transition-colors duration-300 dark:border-white/10 dark:bg-[#060a14]/85">
+      <div className="container mx-auto flex h-16 items-stretch justify-between px-4 sm:px-6">
         <div className="flex h-full items-center gap-1">
           <button
             onClick={(e) => {
@@ -43,22 +43,29 @@ export function ResponsiveHeader() {
               toggleChat();
               setMobileOpen(false);
             }}
-            className="relative inline-flex shrink-0 cursor-pointer items-center transition-all duration-300 hover:opacity-90 focus:outline-none focus:ring-0 active:outline-none"
+            className="relative inline-flex shrink-0 cursor-pointer items-center py-2 transition-opacity duration-300 hover:opacity-85 focus:outline-none focus:ring-0 active:outline-none"
             style={{ outline: "none" }}
             onMouseDown={(e) => e.preventDefault()}
             aria-label="Open chat"
           >
             <Image
-              src="/logo-header.png"
+              src="/wordmark-dark.svg"
               alt="Infinite Robots logo - click to chat"
-              width={1001}
-              height={164}
-              sizes="(max-width: 640px) 200px, 280px"
-              className="h-9 w-auto sm:h-10 md:h-11"
+              width={912}
+              height={98}
+              className="block h-5 w-auto sm:h-6 dark:hidden"
+              priority
+            />
+            <Image
+              src="/wordmark-white.svg"
+              alt="Infinite Robots logo - click to chat"
+              width={912}
+              height={98}
+              className="hidden h-5 w-auto sm:h-6 dark:block"
               priority
             />
             {hasNotification && (
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 ring-2 ring-[#060a14]">
+              <span className="absolute -right-2 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 ring-2 ring-white dark:ring-[#060a14]">
                 <span className="h-2 w-2 rounded-full bg-white"></span>
               </span>
             )}
@@ -71,7 +78,7 @@ export function ResponsiveHeader() {
                 closeChat();
                 setMobileOpen(false);
               }}
-              className="ml-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-white/80 transition-all hover:bg-white/20 hover:text-white active:scale-95"
+              className="ml-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-zinc-600 transition-all hover:bg-zinc-200/70 hover:text-zinc-900 active:scale-95 dark:text-white/80 dark:hover:bg-white/20 dark:hover:text-white"
               aria-label="Close chat"
             >
               <X className="h-4 w-4" />
@@ -79,7 +86,7 @@ export function ResponsiveHeader() {
           )}
         </div>
 
-        <nav className="hidden items-center gap-8 py-4 text-sm font-medium text-zinc-200 md:flex">
+        <nav className="hidden items-center gap-8 py-4 text-sm font-medium md:flex">
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href;
             return (
@@ -87,7 +94,9 @@ export function ResponsiveHeader() {
                 key={item.href}
                 href={item.href}
                 className={`group relative py-1 font-display text-[15px] font-semibold tracking-wide transition-colors ${
-                  isActive ? "text-white" : "text-zinc-300 hover:text-white"
+                  isActive
+                    ? "text-zinc-950 dark:text-white"
+                    : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
                 }`}
               >
                 {item.label}
@@ -104,7 +113,7 @@ export function ResponsiveHeader() {
           })}
           <Link
             href="/contact"
-            className="ir-btn-sheen hidden rounded-full bg-linear-to-r from-brand to-brand-accent px-5 py-2 text-sm font-semibold text-white shadow-[0_0_20px_rgba(0,108,221,0.4)] ring-1 ring-sky-300/30 transition-all duration-300 hover:shadow-[0_0_28px_rgba(72,216,255,0.6)] lg:block"
+            className="ir-btn-sheen hidden rounded-full bg-linear-to-r from-brand to-brand-accent px-5 py-2 text-sm font-semibold text-white shadow-[0_0_20px_rgba(0,108,221,0.35)] ring-1 ring-sky-300/30 transition-all duration-300 hover:shadow-[0_0_28px_rgba(72,216,255,0.6)] lg:block"
           >
             Get Started
           </Link>
@@ -112,7 +121,7 @@ export function ResponsiveHeader() {
 
         <button
           type="button"
-          className="my-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/5 text-zinc-100 transition-colors hover:border-sky-400/40 hover:bg-sky-400/10 hover:text-white md:hidden"
+          className="my-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100/80 text-zinc-800 transition-colors hover:border-brand-accent/50 hover:bg-brand/5 hover:text-zinc-950 dark:border-white/15 dark:bg-white/5 dark:text-zinc-100 dark:hover:border-sky-400/40 dark:hover:bg-sky-400/10 dark:hover:text-white md:hidden"
           onClick={() => setMobileOpen((open) => !open)}
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
@@ -130,7 +139,7 @@ export function ResponsiveHeader() {
       <ScrollProgressBar />
 
       <div
-        className={`absolute inset-x-0 top-full z-40 origin-top transform border-y border-white/10 bg-[#060a14]/95 pb-6 pt-4 shadow-2xl backdrop-blur-xl transition-all duration-200 ease-out md:hidden ${
+        className={`absolute inset-x-0 top-full z-40 origin-top transform border-y border-zinc-200/80 bg-white/95 pb-6 pt-4 shadow-xl backdrop-blur-xl transition-all duration-200 ease-out dark:border-white/10 dark:bg-[#060a14]/95 dark:shadow-2xl md:hidden ${
           mobileOpen
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none -translate-y-2 opacity-0"
@@ -139,15 +148,15 @@ export function ResponsiveHeader() {
         id={mobileNavId}
       >
         <div className="container mx-auto px-6">
-          <nav className="flex flex-col items-end gap-4 text-right text-base font-medium text-zinc-100">
+          <nav className="flex flex-col items-end gap-4 text-right text-base font-medium">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 className={`transition-colors ${
                   pathname === item.href
-                    ? "text-[#48d8ff]"
-                    : "text-zinc-200 hover:text-white"
+                    ? "text-brand-strong dark:text-[#48d8ff]"
+                    : "text-zinc-700 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white"
                 }`}
                 onClick={() => setMobileOpen(false)}
                 tabIndex={mobileOpen ? 0 : -1}
