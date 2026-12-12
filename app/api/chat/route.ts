@@ -37,6 +37,12 @@ const checkRateLimit = createMultiWindowRateLimiter([
   { limit: 120, windowMs: 60 * 60_000 },
 ]);
 
+const ALLOWED_ASSISTANT_PART_TYPES = new Set([
+  "text",
+  "step-start",
+  "reasoning",
+]);
+
 function messageText(message: UIMessage): string {
   return message.parts
     .map((part) => (part.type === "text" ? part.text : ""))
@@ -48,21 +54,57 @@ function validateMessages(raw: unknown): UIMessage[] | string {
     return "messages must be a non-empty array";
   }
 
-  const messages = (raw as UIMessage[]).slice(-MAX_HISTORY_MESSAGES);
+  const sliced = (raw as UIMessage[]).slice(-MAX_HISTORY_MESSAGES);
+  const sanitized: UIMessage[] = [];
 
-  for (const message of messages) {
+  for (const message of sliced) {
     if (
       !message ||
       (message.role !== "user" && message.role !== "assistant") ||
-      !Array.isArray(message.parts) ||
-      // Only plain text is accepted from the browser: no files or tool parts.
-      message.parts.some((part) => part?.type !== "text")
+      !Array.isArray(message.parts)
     ) {
       return "Invalid message";
     }
+
+    if (message.role === "user") {
+      // Only plain text is accepted from the browser for user turns: no files or tool parts.
+      if (
+        message.parts.some(
+          (part) => part?.type !== "text" || typeof part.text !== "string",
+        )
+      ) {
+        return "Invalid message";
+      }
+      sanitized.push(message);
+    } else {
+      // Assistant messages streamed by AI SDK v7 include metadata parts like
+      // "step-start" and "reasoning" alongside "text". Reject unexpected/spoofed
+      // part types (e.g. files or tool results), and forward only text parts.
+      if (
+        message.parts.some(
+          (part) => !part || !ALLOWED_ASSISTANT_PART_TYPES.has(part.type),
+        )
+      ) {
+        return "Invalid message";
+      }
+      const textParts = message.parts.filter(
+        (part): part is { type: "text"; text: string } =>
+          part.type === "text" && typeof part.text === "string",
+      );
+      if (textParts.length > 0) {
+        sanitized.push({
+          ...message,
+          parts: textParts,
+        });
+      }
+    }
   }
 
-  const last = messages[messages.length - 1];
+  if (sanitized.length === 0) {
+    return "messages must be a non-empty array";
+  }
+
+  const last = sanitized[sanitized.length - 1];
   if (last.role !== "user") return "Last message must be from the user";
   const lastText = messageText(last).trim();
   if (!lastText) return "Message cannot be empty";
@@ -70,10 +112,10 @@ function validateMessages(raw: unknown): UIMessage[] | string {
     return `Messages must be under ${MAX_MESSAGE_CHARS} characters`;
   }
 
-  const total = messages.reduce((sum, m) => sum + messageText(m).length, 0);
+  const total = sanitized.reduce((sum, m) => sum + messageText(m).length, 0);
   if (total > MAX_TOTAL_CHARS) return "Conversation is too long";
 
-  return messages;
+  return sanitized;
 }
 
 export async function POST(req: Request) {
