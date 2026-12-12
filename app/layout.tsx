@@ -34,25 +34,25 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://infinite-robots.com"),
   title: {
-    default: "Infinite Robots — AI Power. Human Expertise.",
+    default: "Infinite Robots | AI Power. Human Expertise.",
     template: "%s | Infinite Robots",
   },
   description:
     "Infinite Robots is a senior engineering team that helps businesses integrate AI: production AI agents, harness engineering, AI integrations and MCP, and AEO for fintech, real estate, semiconductors, and more.",
   manifest: "/site.webmanifest",
   openGraph: {
-    title: "Infinite Robots — AI Power. Human Expertise.",
+    title: "Infinite Robots | AI Power. Human Expertise.",
     description:
-      "A senior engineering team that builds production AI agents, the harnesses that keep them reliable, and the integrations that put them to work.",
+      "A senior engineering team building production AI agents, the harnesses that keep them reliable, and the integrations that put them to work.",
     url: "https://infinite-robots.com",
     siteName: "Infinite Robots",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "Infinite Robots — AI Power. Human Expertise.",
+    title: "Infinite Robots | AI Power. Human Expertise.",
     description:
-      "A senior engineering team that builds production AI agents, the harnesses that keep them reliable, and the integrations that put them to work.",
+      "A senior engineering team building production AI agents, the harnesses that keep them reliable, and the integrations that put them to work.",
   },
 };
 
@@ -84,7 +84,7 @@ export default function RootLayout({
                   url: "https://infinite-robots.com",
                   logo: "https://infinite-robots.com/favicon.svg",
                   description:
-                    "A senior engineering team that builds production AI agents, the harnesses that keep them reliable, and the integrations that put them to work.",
+                    "A senior engineering team building production AI agents, the harnesses that keep them reliable, and the integrations that put them to work.",
                   knowsAbout: [
                     "Agentic AI development",
                     "Harness engineering",

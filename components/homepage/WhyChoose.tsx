@@ -9,10 +9,10 @@ import { SpotlightCard } from "@/components/motion/SpotlightCard";
 
 const POINTS = [
   "Senior engineers who ship production systems, not prompt tinkerers.",
-  "Model-agnostic: the right model for the job, not the one we resell.",
+  "Model-agnostic: the right model for the job, not one we resell.",
   "Evals and monitoring on everything we build, so you can see it works.",
-  "Clear, jargon-free communication at every step.",
-  "Long-term support — we don't disappear after launch.",
+  "Clear, plain-English communication at every step.",
+  "Long-term support after launch, so your systems stay reliable as you grow.",
 ];
 
 export function WhyChoose() {
