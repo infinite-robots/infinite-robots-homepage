@@ -37,12 +37,6 @@ const checkRateLimit = createMultiWindowRateLimiter([
   { limit: 120, windowMs: 60 * 60_000 },
 ]);
 
-const ALLOWED_ASSISTANT_PART_TYPES = new Set([
-  "text",
-  "step-start",
-  "reasoning",
-]);
-
 function messageText(message: UIMessage): string {
   return message.parts
     .map((part) => (part.type === "text" ? part.text : ""))
@@ -75,25 +69,29 @@ function validateMessages(raw: unknown): UIMessage[] | string {
       ) {
         return "Invalid message";
       }
-      sanitized.push(message);
+      sanitized.push({
+        id: message.id,
+        role: "user",
+        parts: message.parts.map((part) => ({
+          type: "text" as const,
+          text: (part as { text: string }).text,
+        })),
+      });
     } else {
-      // Assistant messages streamed by AI SDK v7 include metadata parts like
-      // "step-start" and "reasoning" alongside "text". Reject unexpected/spoofed
-      // part types (e.g. files or tool results), and forward only text parts.
-      if (
-        message.parts.some(
-          (part) => !part || !ALLOWED_ASSISTANT_PART_TYPES.has(part.type),
+      // Assistant messages streamed by AI SDK v7 / Anthropic include provider &
+      // lifecycle metadata parts (e.g. "step-start", "reasoning", "custom"
+      // anthropic.message_start). Strip everything except plain text parts so
+      // only clean assistant text is forwarded back to the model.
+      const textParts = message.parts
+        .filter(
+          (part): part is { type: "text"; text: string } =>
+            part?.type === "text" && typeof part.text === "string",
         )
-      ) {
-        return "Invalid message";
-      }
-      const textParts = message.parts.filter(
-        (part): part is { type: "text"; text: string } =>
-          part.type === "text" && typeof part.text === "string",
-      );
+        .map((part) => ({ type: "text" as const, text: part.text }));
       if (textParts.length > 0) {
         sanitized.push({
-          ...message,
+          id: message.id,
+          role: "assistant",
           parts: textParts,
         });
       }
