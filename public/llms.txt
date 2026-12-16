@@ -22,5 +22,5 @@ Fintech and financial services; real estate and proptech; semiconductors and adv
 - [Home](https://infinite-robots.com/)
 - [Services](https://infinite-robots.com/services)
 - [Work](https://infinite-robots.com/work): Selected work in molecular beam epitaxy and real estate finance; detailed case studies available on request.
-- [About](https://infinite-robots.com/about): Senior engineering team covering product/UX, distributed systems, brand strategy, visual design, cloud/agentic architecture, and harness engineering.
+- [About](https://infinite-robots.com/about): Senior engineering team covering product/UX, applied AI, distributed systems, brand strategy, visual design, cloud/agentic architecture, and harness engineering.
 - [Contact](https://infinite-robots.com/contact): Chat directly with our AI assistant to share your project and contact info for a free consultation; our team follows up within one business day.

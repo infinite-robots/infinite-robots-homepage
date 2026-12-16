@@ -35,7 +35,7 @@ export default function AboutPage() {
                 use.
               </p>
             </div>
-            <div className="grid gap-8 md:grid-cols-2 md:gap-12">
+            <div className="grid gap-8 md:grid-cols-4 md:gap-12 md:*:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-start-2">
               <ProfileCard
                 name="Andrew"
                 title="Founder / Product &amp; UI/UX"
@@ -46,6 +46,19 @@ export default function AboutPage() {
                   systems. His strength is turning big ideas into software that
                   actually delivers."
                 imageUrl="/drew.jpg"
+              />
+              <ProfileCard
+                name="Christopher Sivori"
+                title="Product &amp; Applied AI"
+                bio="Christopher focuses on product and applied AI, making sure
+                  what we build is useful, trustworthy, and fits how people
+                  already work. He brings more than 15 years of experience
+                  building software platforms, including six years leading
+                  platform development for utility energy programs. His strength
+                  is turning messy, real-world processes into AI products people
+                  can rely on."
+                imageUrl="/christopher.jpg"
+                href="https://projects.sivori.xyz"
               />
               <ProfileCard
                 name="Ralph"
@@ -59,14 +72,15 @@ export default function AboutPage() {
                 imageUrl="/ralph.jpg"
               />
               <ProfileCard
-                name="Brad"
-                title="Brand &amp; Marketing Strategy"
-                bio="Brad brings a deep understanding of both the technical and
-                  creative sides of digital presence. He's been building on the web
-                  long enough to see it evolve from simple pages to complex
-                  platforms, and he knows how to make businesses look and feel
-                  as polished on the outside as they are solid underneath."
-                imageUrl="/brad.jpg"
+                name="Stewart"
+                title="Cloud Architecture & Agentic AI Engineering"
+                bio="Stewart is a full-stack engineer with 15+ years spanning
+                  datacenters, cloud, and product, including time at AWS as a Cloud
+                  Architect. He builds the foundations and agentic AI systems behind
+                  modern apps: orchestration, graph workflows, and deployment pipelines.
+                  If it needs to scale, integrate, or think for itself, that's his
+                  domain."
+                imageUrl="/stewart.jpg"
               />
               <ProfileCard
                 name="Will"
@@ -79,15 +93,14 @@ export default function AboutPage() {
                 imageUrl="/will.jpg"
               />
               <ProfileCard
-                name="Stewart"
-                title="Cloud Architecture & Agentic AI Engineering"
-                bio="Stewart is a full-stack engineer with 15+ years spanning
-                  datacenters, cloud, and product, including time at AWS as a Cloud
-                  Architect. He builds the foundations and agentic AI systems behind
-                  modern apps: orchestration, graph workflows, and deployment pipelines.
-                  If it needs to scale, integrate, or think for itself, that's his
-                  domain."
-                imageUrl="/stewart.jpg"
+                name="Brad"
+                title="Brand &amp; Marketing Strategy"
+                bio="Brad brings a deep understanding of both the technical and
+                  creative sides of digital presence. He's been building on the web
+                  long enough to see it evolve from simple pages to complex
+                  platforms, and he knows how to make businesses look and feel
+                  as polished on the outside as they are solid underneath."
+                imageUrl="/brad.jpg"
               />
               <ProfileCard
                 name="Nicholas"
