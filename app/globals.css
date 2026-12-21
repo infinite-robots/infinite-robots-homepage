@@ -32,6 +32,54 @@ h3,
 }
 
 /*
+ * Contact chat framing: the console is sized to the visible area below the
+ * sticky header (4rem + border) and the anchor's scroll-margin matches, so scrolling to
+ * #chat always frames the whole console. svh (small viewport height) keeps it
+ * fitting even while mobile browser toolbars are expanded, and doesn't resize
+ * the console as the toolbars collapse during scroll.
+ */
+.ir-chat-anchor {
+  /* h-16 header + its 1px bottom border */
+  --ir-header-h: calc(4rem + 1px);
+  --ir-chat-gap: 0.75rem;
+  --ir-viewport-h: 100vh;
+  --ir-chat-h: max(
+    22rem,
+    calc(var(--ir-viewport-h) - var(--ir-header-h) - 2 * var(--ir-chat-gap))
+  );
+  scroll-margin-top: calc(var(--ir-header-h) + var(--ir-chat-gap));
+}
+
+@supports (height: 100svh) {
+  .ir-chat-anchor {
+    --ir-viewport-h: 100svh;
+  }
+}
+
+@media (min-width: 768px) {
+  .ir-chat-anchor {
+    --ir-chat-gap: 1.5rem;
+    --ir-chat-h: clamp(
+      26rem,
+      calc(var(--ir-viewport-h) - var(--ir-header-h) - 2 * var(--ir-chat-gap)),
+      42rem
+    );
+    /* Centre the console in the space below the header. */
+    scroll-margin-top: max(
+      calc(var(--ir-header-h) + var(--ir-chat-gap)),
+      calc(
+        var(--ir-header-h) +
+          (var(--ir-viewport-h) - var(--ir-header-h) - var(--ir-chat-h)) / 2
+      )
+    );
+  }
+}
+
+.ir-chat-console {
+  height: var(--ir-chat-h, 640px);
+}
+
+/*
  * Modern Cybernetic Art, Grid, HUD & Motion Primitives
  */
 .ir-cyber-grid {

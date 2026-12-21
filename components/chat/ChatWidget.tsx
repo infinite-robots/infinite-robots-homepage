@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Bot,
-  Clock,
-  Send,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, Bot, Clock, Send, Lock, Trash2 } from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useChatContext } from "@/components/chat/ChatContext";
 import { type ChatAntiSpamState, useAIChat } from "@/hooks/useAIChat";
@@ -100,7 +93,7 @@ export function ChatConsole({
   const [isCoolingDown, setIsCoolingDown] = useState(false);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const [hasLoadedPreviousMessages, setHasLoadedPreviousMessages] =
     useState(false);
   const [previousMessagesTimestamp, setPreviousMessagesTimestamp] = useState<
@@ -185,9 +178,11 @@ export function ChatConsole({
             setMessages(previousUIMessages as typeof messages);
             setHasLoadedPreviousMessages(true);
 
-            setTimeout(() => {
-              messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-            }, 100);
+            // Jump straight to the latest message when restoring a session.
+            requestAnimationFrame(() => {
+              const container = messagesContainerRef.current;
+              if (container) container.scrollTop = container.scrollHeight;
+            });
           }
         }
       } catch (_err) {
@@ -196,25 +191,34 @@ export function ChatConsole({
     }
   }, [hasLoadedPreviousMessages, setMessages]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
+  // Scroll only the messages pane. (scrollIntoView would also scroll every
+  // scrollable ancestor, i.e. yank the whole page down to the chat on load
+  // and on every streamed token.)
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    if (typeof container.scrollTo === "function") {
+      container.scrollTo({ top: container.scrollHeight, behavior });
+    } else {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, []);
 
   useEffect(() => {
-    if (messages.length > 0) {
-      setTimeout(() => {
-        scrollToBottom();
-      }, 50);
-    }
-  }, [messages]);
+    if (messages.length === 0) return;
+    const frame = requestAnimationFrame(() =>
+      // Streaming updates fire many times a second: follow them instantly so
+      // smooth-scroll animations don't pile up and stutter.
+      scrollToBottom(status === "streaming" ? "instant" : "smooth"),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [messages, status, scrollToBottom]);
 
   useEffect(() => {
-    if (isOpen && messages.length > 0) {
-      setTimeout(() => {
-        scrollToBottom();
-      }, 150);
-    }
-  }, [isOpen, messages.length]);
+    if (!isOpen || messages.length === 0) return;
+    const frame = requestAnimationFrame(() => scrollToBottom("instant"));
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, messages.length, scrollToBottom]);
 
   const getMessageText = useCallback((message: ChatMessage): string => {
     if (Array.isArray(message.parts)) {
@@ -379,7 +383,7 @@ export function ChatConsole({
     <div
       className={
         inline
-          ? "relative mx-auto flex h-[640px] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_24px_80px_rgba(6,10,20,0.12)] backdrop-blur-xl dark:border-sky-400/25 dark:bg-[#091020]/90 dark:shadow-[0_28px_90px_rgba(0,0,0,0.7)]"
+          ? "ir-chat-console relative mx-auto flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl sm:rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_24px_80px_rgba(6,10,20,0.12)] backdrop-blur-xl dark:border-sky-400/25 dark:bg-[#091020]/90 dark:shadow-[0_28px_90px_rgba(0,0,0,0.7)]"
           : "flex h-[600px] w-[400px] flex-col overflow-hidden rounded-b-xl border-2 border-t-0 border-zinc-400 bg-zinc-200 shadow-2xl dark:border-zinc-600 dark:bg-zinc-800"
       }
     >
@@ -395,7 +399,7 @@ export function ChatConsole({
       <div
         className={
           inline
-            ? "flex items-center justify-between border-b border-zinc-200/80 bg-zinc-50/90 px-5 py-3.5 dark:border-white/10 dark:bg-[#060b17]/90"
+            ? "flex items-center justify-between gap-3 border-b border-zinc-200/80 bg-zinc-50/90 px-4 py-3 dark:border-white/10 dark:bg-[#060b17]/90 sm:px-5 sm:py-3.5"
             : "flex items-center justify-between border-b border-zinc-300 bg-zinc-300 px-4 py-1.5 dark:border-zinc-700 dark:bg-zinc-800"
         }
       >
@@ -427,13 +431,13 @@ export function ChatConsole({
         </div>
 
         {inline && (
-          <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/5 dark:text-zinc-400 sm:inline-flex">
-              <ShieldCheck
-                className="h-3.5 w-3.5 text-brand-accent"
-                aria-hidden="true"
-              />
-              Spam-Protected
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/5 dark:text-zinc-400"
+              title="Encrypted in transit and delivered only to the Infinite Robots team"
+            >
+              <Lock className="h-3 w-3 text-brand-accent" aria-hidden="true" />
+              Secure
             </span>
             {messages.length > 0 && (
               <button
@@ -454,9 +458,13 @@ export function ChatConsole({
       <div
         className={
           inline
-            ? "flex-1 overflow-y-auto bg-linear-to-b from-zinc-50/60 to-white p-5 dark:from-[#080f1f] dark:to-[#070b16] sm:p-7"
-            : "flex-1 overflow-y-auto bg-zinc-200 p-5 dark:bg-zinc-900/50"
+            ? "min-h-0 flex-1 overflow-y-auto overscroll-contain bg-linear-to-b from-zinc-50/60 to-white p-4 dark:from-[#080f1f] dark:to-[#070b16] sm:p-7"
+            : "min-h-0 flex-1 overflow-y-auto overscroll-contain bg-zinc-200 p-5 dark:bg-zinc-900/50"
         }
+        ref={messagesContainerRef}
+        role="log"
+        aria-live="polite"
+        aria-label="Chat messages"
       >
         {isOffline ? (
           <div className="flex h-full items-center justify-center">
@@ -579,7 +587,6 @@ export function ChatConsole({
             )}
           </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Live rate-limit countdown banner */}
@@ -631,7 +638,7 @@ export function ChatConsole({
         onSubmit={handleSubmit}
         className={
           inline
-            ? "relative flex items-center gap-3 border-t border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-white/10 dark:bg-[#060b17]/95 sm:px-5"
+            ? "relative flex items-center gap-2 border-t border-zinc-200/80 bg-zinc-50/90 p-3 dark:border-white/10 dark:bg-[#060b17]/95 sm:gap-3 sm:p-4 sm:px-5"
             : "flex gap-2 border-t border-zinc-300 bg-zinc-200 p-4 dark:border-zinc-700 dark:bg-zinc-800"
         }
       >
@@ -655,7 +662,10 @@ export function ChatConsole({
 
         <input
           ref={inputRef}
+          data-chat-input
           type="text"
+          aria-label="Message"
+          enterKeyHint="send"
           value={input}
           onChange={(e) => {
             setInput(e.target.value);
@@ -674,7 +684,7 @@ export function ChatConsole({
           }
           className={
             inline
-              ? "flex-1 rounded-xl border border-zinc-300/90 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/25 disabled:opacity-50 dark:border-white/15 dark:bg-[#0d162a] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#48d8ff]"
+              ? "min-w-0 flex-1 rounded-xl border border-zinc-300/90 bg-white px-4 py-3 text-base text-zinc-900 sm:text-sm placeholder:text-zinc-400 transition-all focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/25 disabled:opacity-50 dark:border-white/15 dark:bg-[#0d162a] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#48d8ff]"
               : "flex-1 rounded-lg border-2 border-zinc-400 bg-zinc-100 px-4 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-500/20 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:focus:bg-zinc-800 dark:focus:ring-zinc-500/20 disabled:opacity-50"
           }
         />

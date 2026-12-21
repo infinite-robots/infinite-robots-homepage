@@ -1,8 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Moon, Sun } from "lucide-react";
+
+import { SiteNavLink } from "@/components/chat/ContactLink";
+import {
+  CONTACT_CHAT_HREF,
+  CONTACT_PATH,
+  focusContactChatInput,
+  scrollToContactChat,
+} from "@/lib/contact-chat";
 
 import { RobotMascot } from "./RobotMascot";
 import { useTheme } from "./ThemeProvider";
@@ -55,12 +62,10 @@ export function SiteFooter() {
   const pathname = usePathname();
 
   const handleMascotActivate = () => {
-    if (pathname === "/contact") {
-      document
-        .getElementById("contact-chat")
-        ?.scrollIntoView({ behavior: "smooth" });
+    if (pathname === CONTACT_PATH && scrollToContactChat("smooth")) {
+      focusContactChatInput();
     } else {
-      router.push("/contact");
+      router.push(CONTACT_CHAT_HREF);
     }
   };
 
@@ -75,13 +80,13 @@ export function SiteFooter() {
 
         <nav className="flex flex-wrap justify-center gap-x-5 gap-y-4 text-sm font-medium text-zinc-200 sm:gap-x-10 dark:text-zinc-300">
           {footerLinks.map((link) => (
-            <Link
+            <SiteNavLink
               key={link.label}
               href={link.href}
               className="transition-colors hover:text-[#48d8ff] dark:hover:text-[#48d8ff]"
             >
               {link.label}
-            </Link>
+            </SiteNavLink>
           ))}
         </nav>
 

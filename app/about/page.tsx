@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { ContactLink } from "@/components/chat/ContactLink";
 import { ProfileCard } from "@/components/about/ProfileCard";
 import { FooterSpeechBubble } from "@/components/common/FooterSpeechBubble";
 import { SlimPageHeader } from "@/components/common/SlimPageHeader";
@@ -233,12 +233,9 @@ export default function AboutPage() {
             If you&rsquo;re ready to put AI to work in your operations:
           </p>
           <div className="mt-8 flex justify-center">
-            <Link
-              href="/contact"
-              className="inline-flex items-center justify-center rounded-full bg-brand px-8 py-3 text-base font-semibold text-white transition-colors hover:bg-brand-strong"
-            >
+            <ContactLink className="inline-flex items-center justify-center rounded-full bg-brand px-8 py-3 text-base font-semibold text-white transition-colors hover:bg-brand-strong">
               Schedule a Free Consultation
-            </Link>
+            </ContactLink>
           </div>
         </div>
       </section>
