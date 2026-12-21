@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+
+import { ContactLink, SiteNavLink } from "@/components/chat/ContactLink";
 import { ScrollProgressBar } from "@/components/motion/ScrollProgressBar";
 
 const NAV_ITEMS = [
@@ -163,9 +165,10 @@ export function ResponsiveHeader() {
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href;
             return (
-              <Link
+              <SiteNavLink
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 className={`group relative py-1 font-display text-[15px] font-semibold tracking-wide transition-colors ${
                   isActive
                     ? "text-zinc-950 dark:text-white"
@@ -181,15 +184,12 @@ export function ResponsiveHeader() {
                       : "scale-x-0 group-hover:scale-x-100"
                   }`}
                 />
-              </Link>
+              </SiteNavLink>
             );
           })}
-          <Link
-            href="/contact"
-            className="ir-btn-sheen hidden rounded-full bg-linear-to-r from-brand to-brand-accent px-5 py-2 text-sm font-semibold text-white shadow-[0_0_20px_rgba(0,108,221,0.35)] ring-1 ring-sky-300/30 transition-all duration-300 hover:shadow-[0_0_28px_rgba(72,216,255,0.6)] lg:block"
-          >
+          <ContactLink className="ir-btn-sheen hidden rounded-full bg-linear-to-r from-brand to-brand-accent px-5 py-2 text-sm font-semibold text-white shadow-[0_0_20px_rgba(0,108,221,0.35)] ring-1 ring-sky-300/30 transition-all duration-300 hover:shadow-[0_0_28px_rgba(72,216,255,0.6)] lg:block">
             Get Started
-          </Link>
+          </ContactLink>
         </nav>
 
         <button
@@ -223,9 +223,10 @@ export function ResponsiveHeader() {
         <div className="container mx-auto px-6">
           <nav className="flex flex-col items-end gap-4 text-right text-base font-medium">
             {NAV_ITEMS.map((item) => (
-              <Link
+              <SiteNavLink
                 key={item.href}
                 href={item.href}
+                aria-current={pathname === item.href ? "page" : undefined}
                 className={`transition-colors ${
                   pathname === item.href
                     ? "text-brand-strong dark:text-[#48d8ff]"
@@ -236,7 +237,7 @@ export function ResponsiveHeader() {
                 aria-hidden={!mobileOpen}
               >
                 {item.label}
-              </Link>
+              </SiteNavLink>
             ))}
           </nav>
         </div>

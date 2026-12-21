@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, Sparkles, Terminal } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { ContactLink } from "@/components/chat/ContactLink";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { ParallaxLayer } from "@/components/motion/ParallaxLayer";
 import { CyberneticPipeline } from "@/components/scene/CyberneticPipeline";
@@ -143,16 +144,13 @@ export function HeroSection() {
         {/* Magnetic Luminous CTAs */}
         <div className="flex w-full flex-col items-center justify-center gap-3.5 sm:w-auto sm:flex-row">
           <MagneticButton className="w-full sm:w-auto">
-            <Link
-              href="/contact"
-              className="ir-btn-sheen group inline-flex w-full items-center justify-center gap-2 rounded-full bg-linear-to-r from-brand via-[#0884e6] to-brand-accent px-8 py-3.5 text-base font-semibold text-white shadow-[0_0_32px_rgba(0,108,221,0.5)] ring-1 ring-sky-300/35 transition-all duration-300 hover:shadow-[0_0_46px_rgba(72,216,255,0.65)] sm:w-auto"
-            >
+            <ContactLink className="ir-btn-sheen group inline-flex w-full items-center justify-center gap-2 rounded-full bg-linear-to-r from-brand via-[#0884e6] to-brand-accent px-8 py-3.5 text-base font-semibold text-white shadow-[0_0_32px_rgba(0,108,221,0.5)] ring-1 ring-sky-300/35 transition-all duration-300 hover:shadow-[0_0_46px_rgba(72,216,255,0.65)] sm:w-auto">
               <Sparkles
                 aria-hidden="true"
                 className="h-4 w-4 transition-transform duration-300 group-hover:rotate-12"
               />
               Free Consultation
-            </Link>
+            </ContactLink>
           </MagneticButton>
           <MagneticButton className="w-full sm:w-auto" strength={0.18}>
             <Link

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { ensurePointerMemory, getLastPointer } from "@/lib/pointer-memory";
+
 interface NodePoint {
   x: number;
   y: number;
@@ -36,6 +38,11 @@ interface NeuralMeshCanvasProps {
 
 const NODE_COLORS = ["#38bdf8", "#0ca8d3", "#006cdd", "#48d8ff", "#f28b74"];
 
+/** Smoothing time constant (ms) for the cursor position the mesh reacts to. */
+const POINTER_FOLLOW_MS = 90;
+/** Fade time constant (ms) for the cursor's influence entering/leaving. */
+const POINTER_FADE_MS = 260;
+
 /**
  * Interactive 60fps cybernetic neural network mesh canvas.
  * Pauses automatically when offscreen and respects prefers-reduced-motion.
@@ -65,7 +72,49 @@ export function NeuralMeshCanvas({
     const shockwaves: Shockwave[] = [];
     let rafId = 0;
     let isVisible = true;
-    const pointer = { x: -9999, y: -9999, active: false };
+    // Raw viewport coordinates from the last pointermove, plus the smoothed
+    // canvas-space position and a 0..1 influence that fades in and out so the
+    // cursor's tether lines never pop on/off or teleport across the canvas.
+    ensurePointerMemory();
+    const remembered = getLastPointer();
+    const pointer = {
+      clientX: remembered?.x ?? 0,
+      clientY: remembered?.y ?? 0,
+      present: remembered !== null,
+      x: -9999,
+      y: -9999,
+      strength: 0,
+    };
+    let lastFrameTime = 0;
+
+    const updatePointer = (time: number) => {
+      const dt = lastFrameTime ? Math.min(64, time - lastFrameTime) : 16;
+      lastFrameTime = time;
+
+      // Re-derive canvas coordinates every frame so scrolling under a still
+      // cursor stays accurate instead of using a stale rect.
+      const rect = canvas.getBoundingClientRect();
+      const tx = pointer.clientX - rect.left;
+      const ty = pointer.clientY - rect.top;
+      const inside =
+        pointer.present && tx >= 0 && tx <= width && ty >= 0 && ty <= height;
+
+      const fade = 1 - Math.exp(-dt / POINTER_FADE_MS);
+      pointer.strength += ((inside ? 1 : 0) - pointer.strength) * fade;
+      if (pointer.strength < 0.001) pointer.strength = 0;
+
+      if (!inside) return;
+      if (pointer.strength < 0.05) {
+        // Fading in from nothing: appear at the cursor rather than sliding
+        // in from wherever it was last seen.
+        pointer.x = tx;
+        pointer.y = ty;
+      } else {
+        const follow = 1 - Math.exp(-dt / POINTER_FOLLOW_MS);
+        pointer.x += (tx - pointer.x) * follow;
+        pointer.y += (ty - pointer.y) * follow;
+      }
+    };
 
     const initNodes = () => {
       const count = width < 640 ? Math.min(24, nodeCount) : nodeCount;
@@ -97,16 +146,19 @@ export function NeuralMeshCanvas({
 
       const maxDist = width < 640 ? 110 : 155;
       const pointerRadius = 190;
+      if (interactive && !reduceMotion) updatePointer(time);
+      const pointerOn = interactive && pointer.strength > 0;
 
       // Update positions
       if (!reduceMotion) {
         for (const node of nodes) {
-          if (interactive && pointer.active) {
+          if (pointerOn) {
             const dx = pointer.x - node.x;
             const dy = pointer.y - node.y;
             const dist = Math.hypot(dx, dy);
             if (dist > 24 && dist < pointerRadius) {
-              const force = (1 - dist / pointerRadius) * 0.018;
+              const force =
+                (1 - dist / pointerRadius) * 0.018 * pointer.strength;
               node.vx += (dx / dist) * force;
               node.vy += (dy / dist) * force;
             }
@@ -145,12 +197,12 @@ export function NeuralMeshCanvas({
           if (dist < maxDist) {
             const alphaBase = (1 - dist / maxDist) * 0.24;
             let boost = 0;
-            if (interactive && pointer.active) {
+            if (pointerOn) {
               const midX = (a.x + b.x) * 0.5;
               const midY = (a.y + b.y) * 0.5;
               const pDist = Math.hypot(pointer.x - midX, pointer.y - midY);
               if (pDist < pointerRadius) {
-                boost = (1 - pDist / pointerRadius) * 0.35;
+                boost = (1 - pDist / pointerRadius) * 0.35 * pointer.strength;
               }
             }
             ctx.beginPath();
@@ -182,11 +234,11 @@ export function NeuralMeshCanvas({
       }
 
       // Cursor neural tether lines
-      if (interactive && pointer.active) {
+      if (pointerOn) {
         for (const node of nodes) {
           const dist = Math.hypot(pointer.x - node.x, pointer.y - node.y);
           if (dist < 140) {
-            const alpha = (1 - dist / 140) * 0.32;
+            const alpha = (1 - dist / 140) * 0.32 * pointer.strength;
             ctx.beginPath();
             ctx.moveTo(pointer.x, pointer.y);
             ctx.lineTo(node.x, node.y);
@@ -325,19 +377,17 @@ export function NeuralMeshCanvas({
 
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
-      const rect = canvas.getBoundingClientRect();
-      if (
-        e.clientX >= rect.left &&
-        e.clientX <= rect.right &&
-        e.clientY >= rect.top &&
-        e.clientY <= rect.bottom
-      ) {
-        pointer.x = e.clientX - rect.left;
-        pointer.y = e.clientY - rect.top;
-        pointer.active = true;
-      } else {
-        pointer.active = false;
-      }
+      pointer.clientX = e.clientX;
+      pointer.clientY = e.clientY;
+      pointer.present = true;
+    };
+
+    // Cursor left the browser window or the tab lost focus: fade out.
+    const onPointerOut = (e: PointerEvent) => {
+      if (!e.relatedTarget) pointer.present = false;
+    };
+    const onBlur = () => {
+      pointer.present = false;
     };
 
     const onLogoPulse = () => {
@@ -376,6 +426,10 @@ export function NeuralMeshCanvas({
 
     if (interactive && !reduceMotion) {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
+      document.documentElement.addEventListener("pointerout", onPointerOut, {
+        passive: true,
+      });
+      window.addEventListener("blur", onBlur);
       window.addEventListener("ir:logo-pulse", onLogoPulse);
     }
 
@@ -390,6 +444,11 @@ export function NeuralMeshCanvas({
       io.disconnect();
       if (interactive && !reduceMotion) {
         window.removeEventListener("pointermove", onPointerMove);
+        document.documentElement.removeEventListener(
+          "pointerout",
+          onPointerOut,
+        );
+        window.removeEventListener("blur", onBlur);
         window.removeEventListener("ir:logo-pulse", onLogoPulse);
       }
       if (rafId) window.cancelAnimationFrame(rafId);

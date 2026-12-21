@@ -1,7 +1,7 @@
 import { ArrowRight, Building2, Cpu, Lock } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { ContactLink } from "@/components/chat/ContactLink";
 import { FooterSpeechBubble } from "@/components/common/FooterSpeechBubble";
 import { SlimPageHeader } from "@/components/common/SlimPageHeader";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
@@ -132,16 +132,13 @@ export default function WorkPage() {
                   </p>
                 </div>
               </div>
-              <Link
-                href="/contact"
-                className="group inline-flex shrink-0 items-center gap-2 rounded-full bg-brand px-7 py-3 text-base font-semibold text-white transition-colors hover:bg-brand-strong"
-              >
+              <ContactLink className="group inline-flex shrink-0 items-center gap-2 rounded-full bg-brand px-7 py-3 text-base font-semibold text-white transition-colors hover:bg-brand-strong">
                 Request a Case Study
                 <ArrowRight
                   aria-hidden="true"
                   className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
                 />
-              </Link>
+              </ContactLink>
             </div>
           </div>
         </div>

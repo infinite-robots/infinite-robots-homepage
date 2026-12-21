@@ -1,7 +1,7 @@
 import { Compass, Handshake, Milestone, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { ContactLink } from "@/components/chat/ContactLink";
 import { FooterSpeechBubble } from "@/components/common/FooterSpeechBubble";
 import { SlimPageHeader } from "@/components/common/SlimPageHeader";
 import { IndustriesOverview } from "@/components/homepage/IndustriesOverview";
@@ -297,12 +297,9 @@ export default function ServicesPage() {
           </p>
           <div className="mt-8 flex justify-center">
             <MagneticButton>
-              <Link
-                href="/contact"
-                className="ir-btn-sheen inline-flex items-center justify-center rounded-full bg-linear-to-r from-brand to-brand-accent px-8 py-3.5 text-base font-semibold text-white shadow-[0_0_28px_rgba(0,108,221,0.4)] transition-all duration-300 hover:shadow-[0_0_40px_rgba(72,216,255,0.6)]"
-              >
+              <ContactLink className="ir-btn-sheen inline-flex items-center justify-center rounded-full bg-linear-to-r from-brand to-brand-accent px-8 py-3.5 text-base font-semibold text-white shadow-[0_0_28px_rgba(0,108,221,0.4)] transition-all duration-300 hover:shadow-[0_0_40px_rgba(72,216,255,0.6)]">
                 Schedule a Free Consultation
-              </Link>
+              </ContactLink>
             </MagneticButton>
           </div>
         </div>

@@ -1,9 +1,9 @@
 "use client";
 
 import { ArrowRight, Sparkles } from "lucide-react";
-import Link from "next/link";
 import { useRef } from "react";
 
+import { ContactLink } from "@/components/chat/ContactLink";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { ParallaxLayer } from "@/components/motion/ParallaxLayer";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
@@ -92,16 +92,13 @@ export function FinalCallToAction() {
               </p>
 
               <MagneticButton>
-                <Link
-                  href="/contact"
-                  className="ir-btn-sheen group inline-flex items-center gap-2 rounded-full bg-linear-to-r from-brand via-[#0884e6] to-brand-accent px-10 py-3.5 text-base font-semibold text-white shadow-[0_0_32px_rgba(0,108,221,0.5)] ring-1 ring-sky-300/35 transition-all duration-300 hover:shadow-[0_0_46px_rgba(72,216,255,0.65)]"
-                >
+                <ContactLink className="ir-btn-sheen group inline-flex items-center gap-2 rounded-full bg-linear-to-r from-brand via-[#0884e6] to-brand-accent px-10 py-3.5 text-base font-semibold text-white shadow-[0_0_32px_rgba(0,108,221,0.5)] ring-1 ring-sky-300/35 transition-all duration-300 hover:shadow-[0_0_46px_rgba(72,216,255,0.65)]">
                   Free Consultation
                   <ArrowRight
                     aria-hidden="true"
                     className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
                   />
-                </Link>
+                </ContactLink>
               </MagneticButton>
             </div>
           </div>
