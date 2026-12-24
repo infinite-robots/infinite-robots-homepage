@@ -38,13 +38,13 @@
     ]
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.115",
-    "@ai-sdk/react": "^4.0.196",
+    "@ai-sdk/anthropic": "^4.0.126",
+    "@ai-sdk/react": "^4.0.212",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "ai": "^7.1.1",
-    "lucide-react": "^1.91.0",
-    "next": "^16.5.0",
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -54,19 +54,19 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
-    "eslint-config-next": "^16.5.0",
+    "eslint-config-next": "^16.5.3",
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
     "tailwindcss": "4.3.3",
     "typescript": "~6.0.3",
-    "vite": "^8.4.1",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }
 }
